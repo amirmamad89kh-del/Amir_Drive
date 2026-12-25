@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Locate and extract project
+      - name: Locate, extract, and brand project
         run: |
           echo "Repository files:"
           ls -la
@@ -42,6 +42,72 @@ jobs:
           fi
           echo "Project directory: $PROJECT_DIR"
           sed -i 's/singleLine = true/setSingleLine(true)/' "$PROJECT_DIR/app/src/main/java/com/example/a13assistant/MainActivity.kt"
+
+          RES="$PROJECT_DIR/app/src/main/res"
+          mkdir -p "$RES/mipmap-anydpi-v26" "$RES/mipmap-anydpi" "$RES/drawable"
+          cat > "$RES/values-ai-amir.xml" <<'EOF'
+          <resources>
+              <color name="ai_amir_icon_background">#06142F</color>
+          </resources>
+          EOF
+          mkdir -p "$RES/values"
+          mv "$RES/values-ai-amir.xml" "$RES/values/ai_amir_colors.xml"
+
+          cat > "$RES/drawable/ic_ai_amir_foreground.xml" <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#EAF4FF" android:pathData="M31,38 C31,25 41,17 54,17 C67,17 77,25 77,38 L77,59 C77,72 67,81 54,81 C41,81 31,72 31,59 Z"/>
+              <path android:fillColor="#07152F" android:pathData="M36,40 C36,30 43,24 54,24 C65,24 72,30 72,40 L72,57 C72,68 65,74 54,74 C43,74 36,68 36,57 Z"/>
+              <path android:fillColor="#00D9FF" android:pathData="M41,48 C43,44 48,44 50,48 C48,52 43,52 41,48 Z M58,48 C60,44 65,44 67,48 C65,52 60,52 58,48 Z"/>
+              <path android:fillColor="#A9C9E8" android:pathData="M25,39 L32,35 L32,59 L25,55 Z M76,35 L83,39 L83,55 L76,59 Z"/>
+              <path android:fillColor="#0A244D" android:pathData="M39,78 L69,78 L78,91 L30,91 Z"/>
+              <path android:fillColor="#00D9FF" android:pathData="M45,84 L63,84 L68,89 L40,89 Z"/>
+              <path android:fillColor="#00CFFF" android:pathData="M75,18 L91,18 L91,34 L84,41 L84,34 L75,34 Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M79,24 L81,24 L81,27 L79,27 Z M84,24 L86,24 L86,27 L84,27 Z M89,24 L91,24 L91,27 L89,27 Z"/>
+          </vector>
+          EOF
+
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ai_amir_icon_background"/>
+              <foreground android:drawable="@drawable/ic_ai_amir_foreground"/>
+          </adaptive-icon>
+          EOF
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+
+          cat > "$RES/mipmap-anydpi/ic_launcher.xml" <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp" android:height="48dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#06142F" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
+              <path android:fillColor="#EAF4FF" android:pathData="M31,38 C31,25 41,17 54,17 C67,17 77,25 77,38 L77,59 C77,72 67,81 54,81 C41,81 31,72 31,59 Z"/>
+              <path android:fillColor="#07152F" android:pathData="M36,40 C36,30 43,24 54,24 C65,24 72,30 72,40 L72,57 C72,68 65,74 54,74 C43,74 36,68 36,57 Z"/>
+              <path android:fillColor="#00D9FF" android:pathData="M41,48 C43,44 48,44 50,48 C48,52 43,52 41,48 Z M58,48 C60,44 65,44 67,48 C65,52 60,52 58,48 Z"/>
+              <path android:fillColor="#A9C9E8" android:pathData="M25,39 L32,35 L32,59 L25,55 Z M76,35 L83,39 L83,55 L76,59 Z"/>
+              <path android:fillColor="#0A244D" android:pathData="M39,78 L69,78 L78,91 L30,91 Z"/>
+              <path android:fillColor="#00CFFF" android:pathData="M75,18 L91,18 L91,34 L84,41 L84,34 L75,34 Z"/>
+          </vector>
+          EOF
+          cp "$RES/mipmap-anydpi/ic_launcher.xml" "$RES/mipmap-anydpi/ic_launcher_round.xml"
+
+          python3 - "$PROJECT_DIR/app/src/main/AndroidManifest.xml" <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          m = re.search(r'<application\b[^>]*>', s, re.S)
+          if not m:
+              raise SystemExit("ERROR: application tag not found in AndroidManifest.xml")
+          tag = m.group(0)
+          for attr, value in (("android:icon", "@mipmap/ic_launcher"), ("android:roundIcon", "@mipmap/ic_launcher_round")):
+              if re.search(r'\b' + re.escape(attr) + r'\s*=', tag):
+                  tag = re.sub(r'\b' + re.escape(attr) + r'\s*=\s*"[^"]*"', attr + '="' + value + '"', tag)
+              else:
+                  tag = tag[:-1] + ' ' + attr + '="' + value + '">'
+          s = s[:m.start()] + tag + s[m.end():]
+          p.write_text(s)
+          PY
+
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
