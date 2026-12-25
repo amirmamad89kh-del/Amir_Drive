@@ -50,3 +50,13 @@ jobs:
           name: AI-Amir-debug-APK
           path: source/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Amir-source-inspection
+          path: |
+            source/**/app/src/main/**
+            source/**/app/build.gradle.kts
+            source/**/settings.gradle.kts
+            source/**/gradle.properties
+          if-no-files-found: error
