@@ -34,12 +34,13 @@ jobs:
           echo "ZIP found: $ZIP_FILE"
           mkdir -p source
           unzip -o "$ZIP_FILE" -d source
-          find source -name settings.gradle.kts
           PROJECT_DIR=$(find source -name settings.gradle.kts -printf '%h\n' | head -n 1)
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: settings.gradle.kts not found"
             exit 1
           fi
+          echo "Project directory: $PROJECT_DIR"
+          sed -i 's/singleLine = true/setSingleLine(true)/' "$PROJECT_DIR/app/src/main/java/com/example/a13assistant/MainActivity.kt"
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
