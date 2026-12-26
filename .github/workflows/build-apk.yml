@@ -20,7 +20,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-
       - name: Prepare Android project
         shell: bash
         run: |
@@ -47,46 +46,36 @@ jobs:
           XML
           export MANIFEST_PATH="$APP_DIR/AndroidManifest.xml"
           python3 <<'PY'
-          import os
-          import xml.etree.ElementTree as ET
+          import os, xml.etree.ElementTree as ET
           path=os.environ["MANIFEST_PATH"]
           android="http://schemas.android.com/apk/res/android"
           ET.register_namespace("android", android)
           tree=ET.parse(path); root=tree.getroot()
-          for name in ["android.permission.INTERNET","android.permission.RECORD_AUDIO",
-                       "android.permission.CAMERA","android.permission.READ_SMS"]:
+          for name in ["android.permission.INTERNET","android.permission.RECORD_AUDIO","android.permission.CAMERA","android.permission.READ_SMS"]:
               if not any(x.get("{%s}name"%android)==name for x in root.findall("uses-permission")):
                   ET.SubElement(root,"uses-permission",{"{%s}name"%android:name})
           app=root.find("application")
           if app is None: raise SystemExit("Manifest has no application element")
           app.set("{%s}label"%android,"Amir AI")
-          declarations=[
-            ("AmirVoiceInteractionService","android.service.voice.VoiceInteractionService",True),
-            ("AmirVoiceInteractionSessionService","android.service.voice.VoiceInteractionSessionService",False)
-          ]
-          for cls,action,is_main in declarations:
+          for cls,action,main in [
+              ("AmirVoiceInteractionService","android.service.voice.VoiceInteractionService",True),
+              ("AmirVoiceInteractionSessionService","android.service.voice.VoiceInteractionSessionService",False)]:
               if not any(x.get("{%s}name"%android)==".%s"%cls for x in app.findall("service")):
-                  s=ET.SubElement(app,"service",{
-                    "{%s}name"%android:".%s"%cls,
-                    "{%s}permission"%android:"android.permission.BIND_VOICE_INTERACTION",
-                    "{%s}exported"%android:"true"
-                  })
+                  s=ET.SubElement(app,"service",{"{%s}name"%android:".%s"%cls,
+                      "{%s}permission"%android:"android.permission.BIND_VOICE_INTERACTION",
+                      "{%s}exported"%android:"true"})
                   f=ET.SubElement(s,"intent-filter")
                   ET.SubElement(f,"action",{"{%s}name"%android:action})
-                  if is_main:
-                      ET.SubElement(s,"meta-data",{
-                        "{%s}name"%android:"android.voice_interaction",
-                        "{%s}resource"%android:"@xml/amir_voice_interaction"
-                      })
+                  if main:
+                      ET.SubElement(s,"meta-data",{"{%s}name"%android:"android.voice_interaction",
+                          "{%s}resource"%android:"@xml/amir_voice_interaction"})
           tree.write(path,encoding="utf-8",xml_declaration=True)
           PY
           sed -i 's/versionCode = [0-9][0-9]*/versionCode = 3/; s/versionName = "[^"]*"/versionName = "2.0"/' "$PROJECT_DIR/app/build.gradle.kts"
           (cd source && zip -qr ../Amir_AI_source.zip .)
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
-
       - uses: actions/upload-artifact@v4
         with:
           name: Amir-AI-debug-APK
