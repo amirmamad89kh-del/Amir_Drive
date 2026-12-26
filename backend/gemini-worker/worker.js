@@ -50,6 +50,7 @@ export default {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
         body: JSON.stringify({
+          systemInstruction: body.systemInstruction ? { parts: [{ text: String(body.systemInstruction).slice(0, 2000) }] } : undefined,
           contents,
           generationConfig: { maxOutputTokens: 700, temperature: 0.7 }
         })
