@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.role.RoleManager
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.hardware.camera2.CameraManager
 import android.net.Uri
@@ -23,6 +24,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -40,10 +42,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var requestedTorchState: Boolean? = null
     private val speechCode = 42
     private val prefs by lazy { getSharedPreferences("ai_amir_chat", MODE_PRIVATE) }
+    private var activeChatId: String = "default"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
+        migrateChatStorage()
         buildInterface()
         restoreHistory()
         if (intent?.action == Intent.ACTION_ASSIST) window.decorView.post { startVoiceInput() }
@@ -72,19 +76,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 23f
             gravity = Gravity.CENTER_VERTICAL
         }
-        val clear = Button(this).apply {
-            text = "گفت‌وگوی جدید"
+        val menu = Button(this).apply {
+            text = "⋮"
+            textSize = 25f
             isAllCaps = false
-            setOnClickListener { newChat() }
-        }
-        val assistant = Button(this).apply {
-            text = "دستیار پیش‌فرض"
-            isAllCaps = false
-            setOnClickListener { requestAssistantRole() }
+            contentDescription = "منوی بیشتر"
+            setOnClickListener { showMainMenu(this) }
         }
         header.addView(title, LinearLayout.LayoutParams(0, dp(52), 1f))
-        header.addView(assistant, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
-        header.addView(clear, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
+        header.addView(menu, LinearLayout.LayoutParams(dp(48), dp(48)))
 
         val scroll = ScrollView(this).apply { isFillViewport = true }
         messages = LinearLayout(this).apply {
@@ -168,8 +168,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             has(c, "خواندن پیامک", "پیامک های اخیر", "پیامک‌های اخیر") -> readRecentSms()
             has(c, "تماس با", "زنگ بزن به") -> prepareCall(c)
             has(c, "پیامک به", "پیام بده به", "ارسال پیامک به") -> prepareSms(c)
-            has(c, "وای فای", "وایفای", "wifi") -> openSettings(Settings.ACTION_WIFI_SETTINGS, "صفحه تنظیمات وای‌فای را باز کردم.")
-            has(c, "بلوتوث", "bluetooth") -> openSettings(Settings.ACTION_BLUETOOTH_SETTINGS, "صفحه تنظیمات بلوتوث را باز کردم.")
+            has(c, "بلوتوث", "bluetooth") && has(c, "روشن", "فعال", "on") -> requestBluetoothEnable()
+            has(c, "بلوتوث", "bluetooth") && has(c, "خاموش", "غیرفعال", "off") -> openBluetoothPanelForDisable()
+            has(c, "بلوتوث", "bluetooth") -> bluetoothStatus()
+            has(c, "وای فای", "وایفای", "wifi") -> openSettings(Settings.ACTION_WIFI_SETTINGS, "صفحه تنظیمات وای‌فای را باز کردم. در اندروید ۱۴ تغییر مستقیم وای‌فای برای برنامه‌های عادی محدود است.")
             has(c, "تنظیمات", "ستینگ", "settings") -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات گوشی را باز کردم.")
             has(c, "دسترسی کمکی", "accessibility") -> openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "تنظیمات دسترسی کمکی را باز کردم.")
             has(c, "صفحه اصلی", "برو خانه", "هوم") -> try {
@@ -275,15 +277,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         lp.bottomMargin = dp(8)
         messages.addView(bubble, lp)
         if (save) {
-            val old = prefs.getString("history", "").orEmpty()
+            val key = "history_$activeChatId"
+            val old = prefs.getString(key, "").orEmpty()
             val line = android.util.Base64.encodeToString("$who\t$body".toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
-            prefs.edit().putString("history", if (old.isEmpty()) line else "$old\n$line").apply()
+            prefs.edit().putString(key, if (old.isEmpty()) line else "$old\n$line").apply()
         }
         messages.post { (messages.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun restoreHistory() {
-        val history = prefs.getString("history", "").orEmpty()
+        val history = prefs.getString("history_$activeChatId", "").orEmpty()
         if (history.isBlank()) {
             addMessage("امیر", "سلام! من AI Amir هستم. پیام بنویس یا یکی از فرمان‌های پشتیبانی‌شده را بگو.", false)
             return
@@ -297,10 +300,79 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun newChat() {
+    private fun migrateChatStorage() {
+        val ids = prefs.getString("chat_ids", null)
+        if (ids == null) {
+            val old = prefs.getString("history", "").orEmpty()
+            activeChatId = "chat_" + System.currentTimeMillis()
+            val edit = prefs.edit().putString("chat_ids", activeChatId).putString("active_chat", activeChatId)
+            if (old.isNotBlank()) edit.putString("history_$activeChatId", old)
+            edit.remove("history").apply()
+        } else activeChatId = prefs.getString("active_chat", null) ?: ids.split("|").firstOrNull().orEmpty().ifBlank { "default" }
+    }
+
+    private fun showMainMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("گفت‌وگوی جدید").setOnMenuItemClickListener { newChat(); true }
+            menu.add("گفتگوهای قبلی").setOnMenuItemClickListener { showChatHistory(); true }
+            menu.add("انتخاب دستیار پیش‌فرض").setOnMenuItemClickListener { requestAssistantRole(); true }
+        }.show()
+    }
+
+    private fun showChatHistory() {
+        val ids = prefs.getString("chat_ids", "").orEmpty().split("|").filter { it.isNotBlank() }.reversed()
+        if (ids.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("گفتگوی قبلی وجود ندارد.").setPositiveButton("باشه", null).show()
+            return
+        }
+        val labels = ids.mapIndexed { index, id ->
+            val first = prefs.getString("history_$id", "").orEmpty().lineSequence().firstOrNull().orEmpty()
+            val preview = try {
+                String(android.util.Base64.decode(first, android.util.Base64.DEFAULT), Charsets.UTF_8).split('\t', limit = 2).getOrNull(1).orEmpty()
+            } catch (_: Exception) { "" }
+            "گفتگو " + (ids.size - index) + " • " + preview.take(32).ifBlank { "بدون پیام" }
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("گفتگوهای قبلی").setItems(labels) { _, which -> openChat(ids[which]) }
+            .setNegativeButton("بستن", null).show()
+    }
+
+    private fun openChat(id: String) {
+        activeChatId = id
+        prefs.edit().putString("active_chat", id).apply()
         messages.removeAllViews()
-        prefs.edit().remove("history").apply()
+        restoreHistory()
+        showStatus("گفتگوی قبلی باز شد.")
+    }
+
+    private fun newChat() {
+        activeChatId = "chat_" + System.currentTimeMillis()
+        val ids = prefs.getString("chat_ids", "").orEmpty().split("|").filter { it.isNotBlank() }.toMutableList()
+        ids.add(activeChatId)
+        prefs.edit().putString("chat_ids", ids.takeLast(30).joinToString("|")).putString("active_chat", activeChatId).apply()
+        messages.removeAllViews()
         addMessage("امیر", "گفت‌وگوی تازه شروع شد. چه کاری انجام بدهم؟", false)
+    }
+
+    private fun requestBluetoothEnable(): String = try {
+        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "این گوشی از بلوتوث پشتیبانی نمی‌کند."
+        if (adapter.isEnabled) return "بلوتوث همین حالا روشن است."
+        startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 48)
+        "درخواست روشن‌کردن بلوتوث نمایش داده شد؛ در پنجره اندروید تأیید کن."
+    } catch (_: Exception) {
+        "اندروید اجازه روشن‌کردن مستقیم بلوتوث را نداد. پنل تنظیمات بلوتوث را باز می‌کنم."
+    }
+
+    private fun openBluetoothPanelForDisable(): String = try {
+        if (android.os.Build.VERSION.SDK_INT >= 29) startActivity(Intent(Settings.Panel.ACTION_BLUETOOTH))
+        else startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        "پنل بلوتوث باز شد؛ برای خاموش‌کردن، کلید بلوتوث را بزن. اندروید ۱۴ خاموش‌کردن بی‌اجازه را برای برنامه‌های عادی مسدود می‌کند."
+    } catch (_: Exception) {
+        openSettings(Settings.ACTION_BLUETOOTH_SETTINGS, "تنظیمات بلوتوث باز شد؛ کلید آن را خاموش کن.")
+    }
+
+    private fun bluetoothStatus(): String {
+        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "این گوشی بلوتوث ندارد."
+        return if (adapter.isEnabled) "بلوتوث روشن است." else "بلوتوث خاموش است."
     }
 
     private fun startVoiceInput() {
