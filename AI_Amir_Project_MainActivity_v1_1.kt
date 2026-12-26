@@ -428,7 +428,72 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         return prompt.toString()
     }
 
+    private fun showGeminiSettings() {
+        val current = GeminiGateway.load(this)
+        val endpoint = EditText(this).apply {
+            hint = "آدرس Worker با https://"
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_LTR
+            setText(current?.endpoint.orEmpty())
+        }
+        val token = EditText(this).apply {
+            hint = "کلید دسترسی برنامه"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_LTR
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(endpoint, matchWrap())
+            addView(token, matchWrap())
+        }
+        AlertDialog.Builder(this).setTitle("اتصال امن Gemini")
+            .setMessage("آدرس Worker و کلید دسترسی را از مدیر سرور بگیر. کلید Google API را اینجا وارد نکن.")
+            .setView(box)
+            .setNegativeButton("بستن", null)
+            .setPositiveButton("ذخیره") { _, _ ->
+                try {
+                    GeminiGateway.save(this, endpoint.text.toString(), token.text.toString())
+                    showStatus("تنظیم اتصال Gemini به‌صورت رمزگذاری‌شده ذخیره شد.")
+                } catch (e: Exception) {
+                    Toast.makeText(this, e.message ?: "تنظیمات ذخیره نشد.", Toast.LENGTH_LONG).show()
+                }
+            }.show()
+    }
+
+    private fun currentGeminiHistory(): List<Pair<String, String>> {
+        val rows = prefs.getString("history_$activeChatId", "").orEmpty().split('\\n').takeLast(12)
+        return rows.mapNotNull { line ->
+            try {
+                val decoded = String(android.util.Base64.decode(line, android.util.Base64.DEFAULT), Charsets.UTF_8)
+                val pair = decoded.split('\\t', limit = 2)
+                if (pair.size == 2 && (pair[0] == "شما" || pair[0] == "امیر")) Pair(pair[0], pair[1]) else null
+            } catch (_: Exception) { null }
+        }
+    }
+
     private fun askLocalAi() {
+        if (GeminiGateway.load(this) != null) {
+            showStatus("در حال اتصال امن به Gemini…")
+            val history = currentGeminiHistory()
+            aiExecutor.execute {
+                try {
+                    val answer = GeminiGateway.chat(this, history)
+                    runOnUiThread {
+                        addMessage("امیر", answer)
+                        speak(answer)
+                        showStatus("پاسخ Gemini آماده شد.")
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        addMessage("امیر", "اتصال Gemini ناموفق بود: " + (e.message ?: "خطای نامشخص"))
+                        showStatus("خطا در اتصال Gemini")
+                    }
+                }
+            }
+            return
+        }
         val file = modelFile()
         if (!file.exists() || file.length() < 300_000_000L) {
             showStatus("در حال آماده‌سازی موتور هوش مصنوعی همراه برنامه…")
@@ -603,6 +668,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun showMainMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
+            menu.add("تنظیم اتصال Gemini").setOnMenuItemClickListener { showGeminiSettings(); true }
             menu.add("گفت‌وگوی جدید").setOnMenuItemClickListener { newChat(); true }
             menu.add("گفتگوهای قبلی").setOnMenuItemClickListener { showChatHistory(); true }
             menu.add("انتخاب دستیار پیش‌فرض").setOnMenuItemClickListener { requestAssistantRole(); true }
