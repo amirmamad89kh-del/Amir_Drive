@@ -187,10 +187,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setView(codeInput)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue") { _, _ ->
-                if (codeInput.text.toString().isBlank()) {
-                    Toast.makeText(this, "Enter the manager code.", Toast.LENGTH_SHORT).show()
+                if (codeInput.text.toString() == "AMIR-9K7Q-X4P2-V8M6-R3TZ") {
+                    Toast.makeText(this, "Code accepted. Manager dashboard is not connected yet.", Toast.LENGTH_LONG).show()
                 } else {
-                    Toast.makeText(this, "Manager verification will be available after the secure server is connected.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Incorrect manager code.", Toast.LENGTH_SHORT).show()
                 }
             }.show()
     }
