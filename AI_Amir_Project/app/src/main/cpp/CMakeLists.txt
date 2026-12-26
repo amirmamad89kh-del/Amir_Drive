@@ -13,11 +13,11 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 if(NOT DEFINED LLAMA_CPP_DIR)
     message(FATAL_ERROR "LLAMA_CPP_DIR is required")
 endif()
-add_subdirectory("\${LLAMA_CPP_DIR}" "\${CMAKE_BINARY_DIR}/llama.cpp")
+add_subdirectory("${LLAMA_CPP_DIR}" "${CMAKE_BINARY_DIR}/llama.cpp")
 add_library(amir_llama SHARED amir_llama.cpp)
 target_include_directories(amir_llama PRIVATE
-    "\${LLAMA_CPP_DIR}/include"
-    "\${LLAMA_CPP_DIR}/ggml/include")
+    "${LLAMA_CPP_DIR}/include"
+    "${LLAMA_CPP_DIR}/ggml/include")
 target_link_libraries(amir_llama PRIVATE llama android log)
 set_target_properties(amir_llama PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "\${CMAKE_CURRENT_LIST_DIR}/../jniLibs/\${ANDROID_ABI}")
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../jniLibs/${ANDROID_ABI}")
