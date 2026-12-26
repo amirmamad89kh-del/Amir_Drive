@@ -51,7 +51,7 @@ jobs:
           android="http://schemas.android.com/apk/res/android"
           ET.register_namespace("android", android)
           tree=ET.parse(path); root=tree.getroot()
-          for name in ["android.permission.INTERNET","android.permission.RECORD_AUDIO","android.permission.CAMERA","android.permission.READ_SMS"]:
+          for name in ["android.permission.INTERNET","android.permission.RECORD_AUDIO","android.permission.CAMERA","android.permission.READ_SMS","android.permission.BLUETOOTH_CONNECT"]:
               if not any(x.get("{%s}name"%android)==name for x in root.findall("uses-permission")):
                   ET.SubElement(root,"uses-permission",{"{%s}name"%android:name})
           app=root.find("application")
