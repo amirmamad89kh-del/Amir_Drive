@@ -263,7 +263,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
-                .setDestinationUri(Uri.fromFile(file))
+                .setDestinationInExternalFilesDir(this, null, modelFileName)
             val id = manager.enqueue(request)
             downloadPrefs.edit().putLong("model_download_id", id).apply()
             showStatus("دانلود مدل شروع شد؛ پیشرفت را از اعلان‌های گوشی ببین.")
