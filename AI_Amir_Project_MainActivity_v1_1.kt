@@ -187,7 +187,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setView(codeInput)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue") { _, _ ->
-                if (codeInput.text.toString() == "AMIR-9K7Q-X4P2-V8M6-R3TZ") {
+                if (codeInput.text.toString() == "cs2hgfuil") {
                     Toast.makeText(this, "Code accepted. Manager dashboard is not connected yet.", Toast.LENGTH_LONG).show()
                 } else {
                     Toast.makeText(this, "Incorrect manager code.", Toast.LENGTH_SHORT).show()
