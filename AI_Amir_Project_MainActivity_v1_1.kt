@@ -2,6 +2,9 @@ package com.example.a13assistant
 
 import android.Manifest
 import android.app.Activity
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.bluetooth.BluetoothAdapter
@@ -28,6 +31,8 @@ import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
+import java.util.concurrent.Executors
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -44,10 +49,35 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val prefs by lazy { getSharedPreferences("ai_amir_chat", MODE_PRIVATE) }
     private var activeChatId: String = "default"
     private var pendingBluetoothAction: String = ""
+    private val aiExecutor = Executors.newSingleThreadExecutor()
+    @Volatile private var aiModelLoaded = false
+    private val modelFileName = "amir-qwen2.5-0.5b-q4km.gguf"
+    private val modelUrl = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+    private val downloadPrefs by lazy { getSharedPreferences("amir_ai_engine", MODE_PRIVATE) }
+    private val modelDownloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (id != downloadPrefs.getLong("model_download_id", -1L)) return
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val result = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    downloadPrefs.edit().putLong("model_download_id", 0L).apply()
+                    if (result == DownloadManager.STATUS_SUCCESSFUL) showStatus("مدل Amir AI دانلود شد؛ حالا دوباره سؤالت را بفرست.")
+                    else showStatus("دانلود مدل کامل نشد. اینترنت و فضای خالی را بررسی کن.")
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
+        val downloadFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(modelDownloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(modelDownloadReceiver, downloadFilter)
         migrateChatStorage()
         buildInterface()
         restoreHistory()
@@ -181,10 +211,122 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             has(c, "کمک", "چه کار", "دستورها") ->
                 "فعلاً می‌توانم تنظیمات گوشی، وای‌فای، بلوتوث، صفحه اصلی و بازکردن برنامه‌های نصب‌شده را انجام بدهم. برای فرمان صوتی دکمه صدا را بزن."
             has(c, "باز کن", "اجرا کن") -> launchApp(c)
-            else -> "پیامت را دریافت کردم. پاسخ‌گویی آزاد با مدل هوش مصنوعی هنوز به سرور متصل نشده است؛ اما فرمان‌های پشتیبانی‌شده گوشی را اجرا می‌کنم."
+            else -> { askLocalAi(); return }
         }
         addMessage("امیر", reply)
         speak(reply)
+    }
+
+
+    private fun modelFile(): File = File(getExternalFilesDir(null) ?: filesDir, modelFileName)
+
+    private fun showAiEngineInfo() {
+        val file = modelFile()
+        val message = if (file.exists() && file.length() > 300_000_000L) {
+            "مدل هوش مصنوعی روی گوشی موجود است. پاسخ‌ها به‌صورت محلی تولید می‌شوند."
+        } else {
+            "برای فعال‌شدن مغز Amir AI باید مدل Qwen 2.5 را یک‌بار دانلود کنی (حدود ۴۹۱ مگابایت). پس از دانلود، پاسخ‌گویی آفلاین انجام می‌شود."
+        }
+        AlertDialog.Builder(this).setTitle("Amir AI Engine").setMessage(message)
+            .setNegativeButton("بستن", null)
+            .setPositiveButton(if (file.exists()) "بررسی" else "شروع دانلود") { _, _ ->
+                if (!file.exists() || file.length() < 300_000_000L) startModelDownload()
+                else showStatus("مدل آماده است؛ یک پیام معمولی برای آزمایش بفرست.")
+            }.show()
+    }
+
+    private fun startModelDownload() {
+        val file = modelFile()
+        if (file.exists() && file.length() > 300_000_000L) {
+            showStatus("مدل هوش مصنوعی از قبل دانلود شده است.")
+            return
+        }
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val oldId = downloadPrefs.getLong("model_download_id", -1L)
+        if (oldId > 0L) {
+            val cursor = manager.query(DownloadManager.Query().setFilterById(oldId))
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val state = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    if (state == DownloadManager.STATUS_PENDING || state == DownloadManager.STATUS_RUNNING || state == DownloadManager.STATUS_PAUSED) {
+                        showStatus("دانلود مدل در پس‌زمینه در حال انجام است.")
+                        return
+                    }
+                }
+            }
+        }
+        try {
+            file.delete()
+            val request = DownloadManager.Request(Uri.parse(modelUrl))
+                .setTitle("دانلود موتور Amir AI")
+                .setDescription("دانلود مدل زبانی Qwen 2.5 — حدود ۴۹۱ مگابایت")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setDestinationUri(Uri.fromFile(file))
+            val id = manager.enqueue(request)
+            downloadPrefs.edit().putLong("model_download_id", id).apply()
+            showStatus("دانلود مدل شروع شد؛ پیشرفت را از اعلان‌های گوشی ببین.")
+        } catch (_: Exception) {
+            showStatus("شروع دانلود ممکن نشد. فضای خالی و اینترنت را بررسی کن.")
+        }
+    }
+
+    private fun buildAiPrompt(): String {
+        val history = prefs.getString("history_$activeChatId", "").orEmpty()
+        val rows = history.split('\n').takeLast(12)
+        val prompt = StringBuilder()
+        prompt.append("<|im_start|>system\n")
+        prompt.append("تو Amir AI هستی؛ یک دستیار هوشمند دقیق، مفید و مؤدب. زبان پیش‌فرض پاسخ فارسی است. پاسخ‌ها را روشن و متناسب با سؤال بنویس. اگر چیزی را نمی‌دانی، صادقانه بگو و اطلاعات ساختگی نساز.\n<|im_end|>\n")
+        for (line in rows) {
+            try {
+                val decoded = String(android.util.Base64.decode(line, android.util.Base64.DEFAULT), Charsets.UTF_8)
+                val pair = decoded.split('\t', limit = 2)
+                if (pair.size == 2) {
+                    val role = if (pair[0] == "شما") "user" else if (pair[0] == "امیر") "assistant" else continue
+                    prompt.append("<|im_start|>").append(role).append('\n').append(pair[1]).append("<|im_end|>\n")
+                }
+            } catch (_: Exception) { }
+        }
+        prompt.append("<|im_start|>assistant\n")
+        return prompt.toString()
+    }
+
+    private fun askLocalAi() {
+        val file = modelFile()
+        if (!file.exists() || file.length() < 300_000_000L) {
+            startModelDownload()
+            addMessage("امیر", "موتور هوش مصنوعی هنوز روی گوشی نصب نیست. دانلود مدل حدود ۴۹۱ مگابایت است؛ بعد از کامل‌شدن دانلود، سؤالت را دوباره بفرست.")
+            return
+        }
+        val prompt = buildAiPrompt()
+        showStatus("Amir AI در حال فکرکردن است…")
+        aiExecutor.execute {
+            try {
+                if (!aiModelLoaded) {
+                    val loaded = AmirAiEngine.nativeLoadModel(file.absolutePath)
+                    if (!loaded) throw IllegalStateException("بارگذاری مدل ناموفق بود.")
+                    aiModelLoaded = true
+                }
+                val answer = AmirAiEngine.nativeGenerate(prompt, 220).trim()
+                runOnUiThread {
+                    val finalAnswer = answer.ifBlank { "این بار پاسخی تولید نشد؛ دوباره امتحان کن." }
+                    addMessage("امیر", finalAnswer)
+                    speak(finalAnswer)
+                    showStatus("پاسخ آماده شد.")
+                }
+            } catch (e: UnsatisfiedLinkError) {
+                runOnUiThread {
+                    addMessage("امیر", "کتابخانه موتور هوش مصنوعی در این APK وجود ندارد؛ باید نسخه جدید ساخته شود.")
+                    showStatus("موتور اجرایی پیدا نشد.")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    addMessage("امیر", "اجرای مدل ناموفق بود. ممکن است حافظه آزاد گوشی کافی نباشد. " + (e.message ?: ""))
+                    showStatus("اجرای موتور هوش مصنوعی ناموفق بود.")
+                }
+            }
+        }
     }
 
     private fun setTorch(enabled: Boolean): String {
@@ -317,6 +459,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             menu.add("گفت‌وگوی جدید").setOnMenuItemClickListener { newChat(); true }
             menu.add("گفتگوهای قبلی").setOnMenuItemClickListener { showChatHistory(); true }
             menu.add("انتخاب دستیار پیش‌فرض").setOnMenuItemClickListener { requestAssistantRole(); true }
+            menu.add("دانلود / وضعیت موتور هوش مصنوعی").setOnMenuItemClickListener { showAiEngineInfo(); true }
         }.show()
     }
 
@@ -448,6 +591,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         tts?.stop()
         tts?.shutdown()
+        try { unregisterReceiver(modelDownloadReceiver) } catch (_: Exception) { }
+        aiExecutor.shutdown()
         super.onDestroy()
     }
 }
