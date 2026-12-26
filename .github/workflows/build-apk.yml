@@ -23,25 +23,18 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Locate, document, package and build project
+      - name: Prepare, package and build AI Amir
         run: |
-          echo "Repository files:"
-          ls -la
+          set -euo pipefail
           ZIP_FILE=$(find . -maxdepth 2 -iname 'AI_Amir_Project.zip' | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: AI_Amir_Project.zip not found"
-            exit 1
-          fi
-          echo "ZIP found: $ZIP_FILE"
+          test -n "$ZIP_FILE"
           mkdir -p source
           unzip -o "$ZIP_FILE" -d source
           PROJECT_DIR=$(find source -name settings.gradle.kts -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: settings.gradle.kts not found"
-            exit 1
-          fi
-          echo "Project directory: $PROJECT_DIR"
+          test -n "$PROJECT_DIR"
+          cp AI_Amir_Project_MainActivity_v1_1.kt "$PROJECT_DIR/app/src/main/java/com/example/a13assistant/MainActivity.kt"
           sed -i 's/singleLine = true/setSingleLine(true)/' "$PROJECT_DIR/app/src/main/java/com/example/a13assistant/MainActivity.kt"
+          sed -i 's/versionCode = 1/versionCode = 2/; s/versionName = "1.0"/versionName = "1.1"/' "$PROJECT_DIR/app/build.gradle.kts"
           cp PROJECT_REQUIREMENTS.md "$PROJECT_DIR/PROJECT_REQUIREMENTS.md"
           (cd source && zip -qr ../AI_Amir_Project_updated.zip .)
           cd "$PROJECT_DIR"
