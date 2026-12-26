@@ -43,6 +43,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val speechCode = 42
     private val prefs by lazy { getSharedPreferences("ai_amir_chat", MODE_PRIVATE) }
     private var activeChatId: String = "default"
+    private var pendingBluetoothAction: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -353,13 +354,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addMessage("امیر", "گفت‌وگوی تازه شروع شد. چه کاری انجام بدهم؟", false)
     }
 
-    private fun requestBluetoothEnable(): String = try {
-        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "این گوشی از بلوتوث پشتیبانی نمی‌کند."
-        if (adapter.isEnabled) return "بلوتوث همین حالا روشن است."
-        startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 48)
-        "درخواست روشن‌کردن بلوتوث نمایش داده شد؛ در پنجره اندروید تأیید کن."
-    } catch (_: Exception) {
-        "اندروید اجازه روشن‌کردن مستقیم بلوتوث را نداد. پنل تنظیمات بلوتوث را باز می‌کنم."
+    private fun requestBluetoothEnable(): String {
+        if (android.os.Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            pendingBluetoothAction = "enable"
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 49)
+            return "برای کنترل بلوتوث، اجازه دستگاه‌های نزدیک را تأیید کن."
+        }
+        return try {
+            val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "این گوشی از بلوتوث پشتیبانی نمی‌کند."
+            if (adapter.isEnabled) return "بلوتوث همین حالا روشن است."
+            startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 48)
+            "درخواست روشن‌کردن بلوتوث نمایش داده شد؛ در پنجره اندروید تأیید کن."
+        } catch (_: Exception) {
+            "اندروید اجازه روشن‌کردن مستقیم بلوتوث را نداد. پنل تنظیمات بلوتوث را باز می‌کنم."
+        }
     }
 
     private fun openBluetoothPanelForDisable(): String = try {
@@ -371,8 +380,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun bluetoothStatus(): String {
+        if (android.os.Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            pendingBluetoothAction = "status"
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 49)
+            return "برای بررسی وضعیت بلوتوث، اجازه دستگاه‌های نزدیک را تأیید کن."
+        }
         val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "این گوشی بلوتوث ندارد."
-        return if (adapter.isEnabled) "بلوتوث روشن است." else "بلوتوث خاموش است."
+        return try { if (adapter.isEnabled) "بلوتوث روشن است." else "بلوتوث خاموش است." }
+        catch (_: Exception) { "دسترسی به وضعیت بلوتوث ممکن نشد." }
     }
 
     private fun startVoiceInput() {
@@ -411,6 +427,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
                 val result = readRecentSms(); addMessage("امیر", result); speak(result)
             } else showStatus("مجوز خواندن پیامک داده نشد.")
+        } else if (requestCode == 49) {
+            val action = pendingBluetoothAction
+            pendingBluetoothAction = ""
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                val result = if (action == "enable") requestBluetoothEnable() else bluetoothStatus()
+                showStatus(result)
+            } else showStatus("اجازه دستگاه‌های نزدیک داده نشد؛ فرمان بلوتوث اجرا نشد.")
         }
     }
 
