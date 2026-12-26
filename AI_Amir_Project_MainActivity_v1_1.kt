@@ -79,8 +79,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(modelDownloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(modelDownloadReceiver, downloadFilter)
         migrateChatStorage()
-        buildInterface()
-        restoreHistory()
+        showEntryScreen()
         if (intent?.action == Intent.ACTION_ASSIST) window.decorView.post { startVoiceInput() }
     }
 
@@ -91,7 +90,114 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun buildInterface() {
+    private fun showEntryScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(26), dp(20), dp(26), dp(24))
+            setBackgroundColor(android.graphics.Color.rgb(13, 17, 25))
+        }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        val brand = TextView(this).apply {
+            text = "AI Amir"
+            textSize = 25f
+            setTextColor(android.graphics.Color.WHITE)
+        }
+        val spacer = View(this)
+        val more = Button(this).apply {
+            text = "⋮"
+            textSize = 25f
+            isAllCaps = false
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBackground(android.graphics.Color.rgb(38, 45, 59), 24)
+            setOnClickListener { showEntrySettings(this) }
+            contentDescription = "Settings"
+        }
+        top.addView(brand, LinearLayout.LayoutParams(0, dp(52), 1f))
+        top.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(more, LinearLayout.LayoutParams(dp(48), dp(48)))
+        root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)))
+
+        val center = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        val heading = TextView(this).apply {
+            text = "Welcome to AI Amir"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+        }
+        val caption = TextView(this).apply {
+            text = "Create an account to get started"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.LTGRAY)
+        }
+        val register = Button(this).apply {
+            text = "Register"
+            textSize = 17f
+            isAllCaps = false
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBackground(android.graphics.Color.rgb(65, 105, 225), 32)
+            setOnClickListener {
+                buildChatInterface()
+                restoreHistory()
+            }
+        }
+        center.addView(heading, matchWrap())
+        center.addView(caption, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
+        center.addView(register, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply {
+            topMargin = dp(24)
+            leftMargin = dp(12)
+            rightMargin = dp(12)
+        })
+        root.addView(center, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+    }
+
+    private fun showEntrySettings(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("Settings").setOnMenuItemClickListener {
+                showManagerCodeDialog()
+                true
+            }
+        }.show()
+    }
+
+    private fun showManagerCodeDialog() {
+        val codeInput = EditText(this).apply {
+            hint = "Manager access code"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            textDirection = View.TEXT_DIRECTION_LTR
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Manager access")
+            .setMessage("Enter your private manager code.")
+            .setView(codeInput)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                if (codeInput.text.toString().isBlank()) {
+                    Toast.makeText(this, "Enter the manager code.", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "Manager verification will be available after the secure server is connected.", Toast.LENGTH_LONG).show()
+                }
+            }.show()
+    }
+
+    private fun roundedBackground(color: Int, radiusDp: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radiusDp).toFloat()
+        }
+
+    private fun buildChatInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
