@@ -463,11 +463,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun currentGeminiHistory(): List<Pair<String, String>> {
-        val rows = prefs.getString("history_$activeChatId", "").orEmpty().split('\\n').takeLast(12)
+        val rows = prefs.getString("history_$activeChatId", "").orEmpty().split('\n').takeLast(12)
         return rows.mapNotNull { line ->
             try {
                 val decoded = String(android.util.Base64.decode(line, android.util.Base64.DEFAULT), Charsets.UTF_8)
-                val pair = decoded.split('\\t', limit = 2)
+                val pair = decoded.split('\t', limit = 2)
                 if (pair.size == 2 && (pair[0] == "شما" || pair[0] == "امیر")) Pair(pair[0], pair[1]) else null
             } catch (_: Exception) { null }
         }
