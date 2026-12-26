@@ -32,8 +32,11 @@ jobs:
           test -n "$PROJECT_DIR"
           APP_DIR="$PROJECT_DIR/app/src/main"
           PKG_DIR="$APP_DIR/java/com/example/a13assistant"
-          mkdir -p "$PKG_DIR" "$APP_DIR/res/xml"
+          mkdir -p "$PKG_DIR" "$APP_DIR/res/xml" "$PROJECT_DIR/app/src/main/cpp"
+          cp AI_Amir_Project/app/src/main/cpp/CMakeLists.txt "$PROJECT_DIR/app/src/main/cpp/CMakeLists.txt"
+          cp AI_Amir_Project/app/src/main/cpp/amir_llama.cpp "$PROJECT_DIR/app/src/main/cpp/amir_llama.cpp"
           cp AI_Amir_Project_MainActivity_v1_1.kt "$PKG_DIR/MainActivity.kt"
+          cp AmirAiEngine.kt "$PKG_DIR/AmirAiEngine.kt"
           cp AmirVoiceInteractionService.kt "$PKG_DIR/AmirVoiceInteractionService.kt"
           cp AmirVoiceInteractionSessionService.kt "$PKG_DIR/AmirVoiceInteractionSessionService.kt"
           cp AmirVoiceInteractionSession.kt "$PKG_DIR/AmirVoiceInteractionSession.kt"
@@ -74,6 +77,17 @@ jobs:
           sed -i 's/versionCode = [0-9][0-9]*/versionCode = 3/; s/versionName = "[^"]*"/versionName = "2.0"/' "$PROJECT_DIR/app/build.gradle.kts"
           (cd source && zip -qr ../Amir_AI_source.zip .)
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Build local Amir AI inference engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git external/llama.cpp
+          cmake -S "$PROJECT_DIR/app/src/main/cpp" -B build-android -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DLLAMA_CPP_DIR="$GITHUB_WORKSPACE/external/llama.cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-android --config Release --parallel 2
+          test -f "$PROJECT_DIR/app/src/main/jniLibs/arm64-v8a/libamir_llama.so"
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
