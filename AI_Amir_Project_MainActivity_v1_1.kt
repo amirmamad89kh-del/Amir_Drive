@@ -471,7 +471,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showSubscriptionInfo() {
-        val message = "برای خرید اشتراک به آیدی زیر پیام دهید:\\n\\n@Beneli_gold\\n\\nبا انتخاب دکمه زیر، صفحه تلگرام باز می‌شود."
+        val message = "برای خرید اشتراک به آیدی زیر پیام دهید:\n\n@Beneli_gold\n\nبا انتخاب دکمه زیر، صفحه تلگرام باز می‌شود."
         AlertDialog.Builder(this).setTitle("خرید اشتراک")
             .setMessage(message)
             .setNegativeButton("بستن", null)
