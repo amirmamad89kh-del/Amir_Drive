@@ -572,7 +572,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             menu.add("دانلود / وضعیت موتور هوش مصنوعی").setOnMenuItemClickListener { showAiEngineInfo(); true }
             menu.add("خرید اشتراک").setOnMenuItemClickListener { showSubscriptionInfo(); true }
             menu.add("وارد کردن کد اشتراک").setOnMenuItemClickListener {
-                AlertDialog.Builder(this).setTitle("کد اشتراک")
+                AlertDialog.Builder(this@MainActivity).setTitle("کد اشتراک")
                     .setMessage("بخش فعال‌سازی کد پس از راه‌اندازی سرور اشتراک فعال می‌شود.")
                     .setPositiveButton("باشه", null).show()
                 true
