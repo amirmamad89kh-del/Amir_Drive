@@ -515,8 +515,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openBluetoothPanelForDisable(): String = try {
-        if (android.os.Build.VERSION.SDK_INT >= 29) startActivity(Intent(Settings.Panel.ACTION_BLUETOOTH))
-        else startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
         "پنل بلوتوث باز شد؛ برای خاموش‌کردن، کلید بلوتوث را بزن. اندروید ۱۴ خاموش‌کردن بی‌اجازه را برای برنامه‌های عادی مسدود می‌کند."
     } catch (_: Exception) {
         openSettings(Settings.ACTION_BLUETOOTH_SETTINGS, "تنظیمات بلوتوث باز شد؛ کلید آن را خاموش کن.")
