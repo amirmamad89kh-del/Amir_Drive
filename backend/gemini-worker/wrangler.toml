@@ -1,0 +1,10 @@
+name = "ai-amir-gemini"
+main = "worker.js"
+compatibility_date = "2026-12-26"
+
+# Set secrets with the Cloudflare dashboard or:
+# npx wrangler secret put GEMINI_API_KEY
+# npx wrangler secret put APP_ACCESS_TOKEN
+# Optional non-secret variable:
+[vars]
+GEMINI_MODEL = "gemini-2.5-flash"
