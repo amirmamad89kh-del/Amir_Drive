@@ -460,7 +460,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             menu.add("گفتگوهای قبلی").setOnMenuItemClickListener { showChatHistory(); true }
             menu.add("انتخاب دستیار پیش‌فرض").setOnMenuItemClickListener { requestAssistantRole(); true }
             menu.add("دانلود / وضعیت موتور هوش مصنوعی").setOnMenuItemClickListener { showAiEngineInfo(); true }
+            menu.add("خرید اشتراک").setOnMenuItemClickListener { showSubscriptionInfo(); true }
+            menu.add("وارد کردن کد اشتراک").setOnMenuItemClickListener {
+                AlertDialog.Builder(this).setTitle("کد اشتراک")
+                    .setMessage("بخش فعال‌سازی کد پس از راه‌اندازی سرور اشتراک فعال می‌شود.")
+                    .setPositiveButton("باشه", null).show()
+                true
+            }
         }.show()
+    }
+
+    private fun showSubscriptionInfo() {
+        val message = "برای خرید اشتراک به آیدی زیر پیام دهید:\\n\\n@Beneli_gold\\n\\nبا انتخاب دکمه زیر، صفحه تلگرام باز می‌شود."
+        AlertDialog.Builder(this).setTitle("خرید اشتراک")
+            .setMessage(message)
+            .setNegativeButton("بستن", null)
+            .setPositiveButton("پیام در تلگرام") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Beneli_gold")))
+                } catch (_: Exception) {
+                    showStatus("بازکردن تلگرام ممکن نشد.")
+                }
+            }.show()
     }
 
     private fun showChatHistory() {
