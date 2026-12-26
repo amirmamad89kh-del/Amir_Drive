@@ -346,8 +346,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun phoneNumber(text: String): String? {
-        val raw = Regex("(?:\\\\+?\\\\d[\\\\d\\\\s()-]{5,}\\\\d)").find(text)?.value ?: return null
-        val clean = raw.replace(Regex("[^+\\\\d]"), "")
+        val raw = Regex("""(?:\+?\d[\d\s()-]{5,}\d)""").find(text)?.value ?: return null
+        val clean = raw.replace(Regex("""[^+\d]"""), "")
         return clean.takeIf { it.count { c -> c.isDigit() } >= 7 }
     }
 
@@ -378,7 +378,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val lines = mutableListOf<String>()
             val c: Cursor? = contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY), null, null, Telephony.Sms.DATE + " DESC")
             c?.use { while (it.moveToNext() && lines.size < 5) lines.add("از " + (it.getString(0) ?: "ناشناس") + ": " + (it.getString(1) ?: "")) }
-            if (lines.isEmpty()) "پیامکی در صندوق ورودی پیدا نشد." else "پنج پیامک اخیر:\\n" + lines.joinToString("\\n")
+            if (lines.isEmpty()) "پیامکی در صندوق ورودی پیدا نشد." else "پنج پیامک اخیر:\n" + lines.joinToString("\n")
         } catch (_: Exception) { "خواندن پیامک‌ها ممکن نشد یا مجوز کافی نیست." }
     }
 
