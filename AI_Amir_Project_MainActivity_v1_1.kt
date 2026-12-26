@@ -147,6 +147,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(android.graphics.Color.WHITE)
             background = roundedBackground(android.graphics.Color.rgb(65, 105, 225), 32)
             setOnClickListener {
+                val userId = prefs.getString("amir_user_id", null) ?: java.util.UUID.randomUUID().toString().also {
+                    prefs.edit().putString("amir_user_id", it).apply()
+                }
+                prefs.edit().putString("amir_account_type", "individual").apply()
                 buildChatInterface()
                 restoreHistory()
             }
