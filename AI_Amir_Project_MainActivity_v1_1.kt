@@ -2,6 +2,12 @@ package com.example.a13assistant
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.hardware.camera2.CameraManager
+import android.net.Uri
+import android.provider.Telephony
+import android.database.Cursor
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -28,6 +34,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val requestAudioCode = 41
+    private val requestCameraCode = 44
+    private val requestSmsReadCode = 45
+    private var requestedTorchState: Boolean? = null
     private val speechCode = 42
     private val prefs by lazy { getSharedPreferences("ai_amir_chat", MODE_PRIVATE) }
 
@@ -129,6 +138,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun handleMessage(text: String) {
         val c = normalize(text)
         val reply = when {
+            has(c, "چراغ قوه روشن", "فلش روشن") -> setTorch(true)
+            has(c, "چراغ قوه خاموش", "فلش خاموش") -> setTorch(false)
+            has(c, "خواندن پیامک", "پیامک های اخیر", "پیامک‌های اخیر") -> readRecentSms()
+            has(c, "تماس با", "زنگ بزن به") -> prepareCall(c)
+            has(c, "پیامک به", "پیام بده به", "ارسال پیامک به") -> prepareSms(c)
             has(c, "وای فای", "وایفای", "wifi") -> openSettings(Settings.ACTION_WIFI_SETTINGS, "صفحه تنظیمات وای‌فای را باز کردم.")
             has(c, "بلوتوث", "bluetooth") -> openSettings(Settings.ACTION_BLUETOOTH_SETTINGS, "صفحه تنظیمات بلوتوث را باز کردم.")
             has(c, "تنظیمات", "ستینگ", "settings") -> openSettings(Settings.ACTION_SETTINGS, "تنظیمات گوشی را باز کردم.")
@@ -143,6 +157,59 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         addMessage("امیر", reply)
         speak(reply)
+    }
+
+    private fun setTorch(enabled: Boolean): String {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestedTorchState = enabled
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), requestCameraCode)
+            return "برای کنترل چراغ‌قوه اجازه دوربین لازم است؛ پس از تأیید دوباره فرمان را اجرا کن."
+        }
+        return try {
+            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val id = manager.cameraIdList.firstOrNull {
+                manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return "چراغ‌قوه پیدا نشد."
+            manager.setTorchMode(id, enabled)
+            if (enabled) "چراغ‌قوه روشن شد." else "چراغ‌قوه خاموش شد."
+        } catch (_: Exception) { "تغییر وضعیت چراغ‌قوه ممکن نشد." }
+    }
+
+    private fun phoneNumber(text: String): String? {
+        val raw = Regex("(?:\\\\+?\\\\d[\\\\d\\\\s()-]{5,}\\\\d)").find(text)?.value ?: return null
+        val clean = raw.replace(Regex("[^+\\\\d]"), "")
+        return clean.takeIf { it.count { c -> c.isDigit() } >= 7 }
+    }
+
+    private fun prepareCall(text: String): String {
+        val number = phoneNumber(text) ?: return "شماره را هم بگو؛ مثلاً تماس با ۰۹۱۲۱۲۳۴۵۶۷."
+        AlertDialog.Builder(this).setTitle("تأیید تماس").setMessage("شماره‌گیر برای $number باز شود؟ تماس نهایی را خودت برقرار می‌کنی.")
+            .setNegativeButton("لغو", null).setPositiveButton("بازکردن شماره‌گیر") { _, _ ->
+                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+            }.show()
+        return "در انتظار تأیید بازکردن شماره‌گیر."
+    }
+
+    private fun prepareSms(text: String): String {
+        val number = phoneNumber(text) ?: return "شماره گیرنده را هم بگو."
+        AlertDialog.Builder(this).setTitle("تأیید پیامک").setMessage("برنامه پیامک برای $number باز شود؟ ارسال نهایی با خودت است.")
+            .setNegativeButton("لغو", null).setPositiveButton("بازکردن پیامک") { _, _ ->
+                startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number")))
+            }.show()
+        return "در انتظار تأیید بازکردن برنامه پیامک."
+    }
+
+    private fun readRecentSms(): String {
+        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_SMS), requestSmsReadCode)
+            return "برای خواندن پیامک‌ها باید مجوز خواندن پیامک را تأیید کنی."
+        }
+        return try {
+            val lines = mutableListOf<String>()
+            val c: Cursor? = contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY), null, null, Telephony.Sms.DATE + " DESC")
+            c?.use { while (it.moveToNext() && lines.size < 5) lines.add("از " + (it.getString(0) ?: "ناشناس") + ": " + (it.getString(1) ?: "")) }
+            if (lines.isEmpty()) "پیامکی در صندوق ورودی پیدا نشد." else "پنج پیامک اخیر:\\n" + lines.joinToString("\\n")
+        } catch (_: Exception) { "خواندن پیامک‌ها ممکن نشد یا مجوز کافی نیست." }
     }
 
     private fun openSettings(action: String, success: String): String = try {
@@ -239,6 +306,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == requestAudioCode) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoiceInput()
             else showStatus("برای فرمان صوتی باید اجازه میکروفون بدهی.")
+        } else if (requestCode == requestCameraCode) {
+            val wanted = requestedTorchState; requestedTorchState = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && wanted != null) showStatus(setTorch(wanted))
+            else showStatus("مجوز دوربین برای چراغ‌قوه داده نشد.")
+        } else if (requestCode == requestSmsReadCode) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                val result = readRecentSms(); addMessage("امیر", result); speak(result)
+            } else showStatus("مجوز خواندن پیامک داده نشد.")
         }
     }
 
