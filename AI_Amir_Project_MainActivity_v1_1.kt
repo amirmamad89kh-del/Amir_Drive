@@ -347,16 +347,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun showAiEngineInfo() {
         val file = modelFile()
-        val message = if (file.exists() && file.length() > 300_000_000L) {
+        val ready = file.exists() && file.length() > 300_000_000L
+        val message = if (ready) {
             "مدل هوش مصنوعی روی گوشی آماده است. پاسخ‌ها به‌صورت محلی تولید می‌شوند."
         } else {
-            "مدل Qwen 2.5 داخل بسته نصب برنامه قرار دارد و هنگام اولین استفاده، بدون دانلود اینترنتی جداگانه روی گوشی آماده می‌شود. برای کپی مدل به فضای خالی کافی نیاز است."
+            "مدل Qwen 2.5 همراه خود برنامه نصب شده است. با زدن دکمه زیر، مدل از داخل برنامه و بدون اینترنت در حافظه گوشی کپی می‌شود. برای این کار به بیش از ۵۰۰ مگابایت فضای خالی نیاز است."
         }
         AlertDialog.Builder(this).setTitle("Amir AI Engine").setMessage(message)
             .setNegativeButton("بستن", null)
-            .setPositiveButton(if (file.exists()) "بررسی" else "شروع دانلود") { _, _ ->
-                if (!file.exists() || file.length() < 300_000_000L) startModelDownload()
-                else showStatus("مدل آماده است؛ یک پیام معمولی برای آزمایش بفرست.")
+            .setPositiveButton(if (ready) "بررسی" else "آماده‌سازی مدل") { _, _ ->
+                if (ready) {
+                    showStatus("مدل آماده است؛ یک پیام معمولی برای آزمایش بفرست.")
+                } else {
+                    showStatus("در حال کپی مدل داخلی برنامه…")
+                    aiExecutor.execute {
+                        val installed = installBundledModel()
+                        runOnUiThread {
+                            if (installed) showStatus("مدل با موفقیت آماده شد؛ حالا پیام بفرست.")
+                            else showStatus("کپی مدل داخلی ناموفق بود؛ فضای خالی گوشی را بررسی کن.")
+                        }
+                    }
+                }
             }.show()
     }
 
