@@ -42,7 +42,7 @@ jobs:
           <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
               android:sessionService="com.example.a13assistant.AmirVoiceInteractionSessionService"
               android:supportsAssist="true"
-              android:supportsLaunchFromKeyguard="false" />
+              />
           XML
           export MANIFEST_PATH="$APP_DIR/AndroidManifest.xml"
           python3 <<'PY'
