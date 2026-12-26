@@ -74,7 +74,7 @@ jobs:
                           "{%s}resource"%android:"@xml/amir_voice_interaction"})
           tree.write(path,encoding="utf-8",xml_declaration=True)
           PY
-          sed -i 's/versionCode = [0-9][0-9]*/versionCode = 3/; s/versionName = "[^"]*"/versionName = "2.0"/' "$PROJECT_DIR/app/build.gradle.kts"
+          sed -i 's/versionCode = [0-9][0-9]*/versionCode = 4/; s/versionName = "[^"]*"/versionName = "2.1"/' "$PROJECT_DIR/app/build.gradle.kts"
           (cd source && zip -qr ../Amir_AI_source.zip .)
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Build local Amir AI inference engine
@@ -87,9 +87,12 @@ jobs:
           "$SDKMANAGER" --install "ndk;27.2.12479018" "cmake;3.22.1"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$RUNNER_TEMP/llama.cpp"
-          cmake -S "$PROJECT_DIR/app/src/main/cpp" -B build-android -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DLLAMA_CPP_DIR="$RUNNER_TEMP/llama.cpp" -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-android --config Release --parallel 2
-          test -f "$PROJECT_DIR/app/src/main/jniLibs/arm64-v8a/libamir_llama.so"
+          # Package both 64-bit and 32-bit ARM native libraries for broader Android compatibility.
+          for ABI in arm64-v8a armeabi-v7a; do
+            cmake -S "$PROJECT_DIR/app/src/main/cpp" -B "build-android-$ABI" -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-26 -DLLAMA_CPP_DIR="$RUNNER_TEMP/llama.cpp" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build-android-$ABI" --config Release --parallel 2
+            test -f "$PROJECT_DIR/app/src/main/jniLibs/$ABI/libamir_llama.so"
+          done
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
