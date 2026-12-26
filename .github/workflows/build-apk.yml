@@ -37,6 +37,7 @@ jobs:
           cp AI_Amir_Project/app/src/main/cpp/amir_llama.cpp "$PROJECT_DIR/app/src/main/cpp/amir_llama.cpp"
           cp AI_Amir_Project_MainActivity_v1_1.kt "$PKG_DIR/MainActivity.kt"
           cp AmirAiEngine.kt "$PKG_DIR/AmirAiEngine.kt"
+          cp GeminiGateway.kt "$PKG_DIR/GeminiGateway.kt"
           cp AmirVoiceInteractionService.kt "$PKG_DIR/AmirVoiceInteractionService.kt"
           cp AmirVoiceInteractionSessionService.kt "$PKG_DIR/AmirVoiceInteractionSessionService.kt"
           cp AmirVoiceInteractionSession.kt "$PKG_DIR/AmirVoiceInteractionSession.kt"
@@ -79,7 +80,7 @@ jobs:
                           "{%s}resource"%android:"@xml/amir_voice_interaction"})
           tree.write(path,encoding="utf-8",xml_declaration=True)
           PY
-          sed -i 's/versionCode = [0-9][0-9]*/versionCode = 5/; s/versionName = "[^"]*"/versionName = "2.2"/' "$PROJECT_DIR/app/build.gradle.kts"
+          sed -i 's/versionCode = [0-9][0-9]*/versionCode = 6/; s/versionName = "[^"]*"/versionName = "2.3"/' "$PROJECT_DIR/app/build.gradle.kts"
           (cd source && zip -qr ../Amir_AI_source.zip .)
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Build local Amir AI inference engine
