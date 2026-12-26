@@ -41,6 +41,11 @@ jobs:
           cp AmirVoiceInteractionSessionService.kt "$PKG_DIR/AmirVoiceInteractionSessionService.kt"
           cp AmirVoiceInteractionSession.kt "$PKG_DIR/AmirVoiceInteractionSession.kt"
           cp PROJECT_REQUIREMENTS.md "$PROJECT_DIR/PROJECT_REQUIREMENTS.md"
+          mkdir -p "$APP_DIR/assets"
+          curl -L --fail --retry 3 --retry-delay 2 "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf" -o "$APP_DIR/assets/amir-qwen2.5-0.5b-q4km.gguf"
+          MODEL_SIZE=$(stat -c%s "$APP_DIR/assets/amir-qwen2.5-0.5b-q4km.gguf")
+          test "$MODEL_SIZE" -gt 300000000
+          echo "Bundled GGUF model size: $MODEL_SIZE bytes"
           cat > "$APP_DIR/res/xml/amir_voice_interaction.xml" <<'XML'
           <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
               android:sessionService="com.example.a13assistant.AmirVoiceInteractionSessionService"
