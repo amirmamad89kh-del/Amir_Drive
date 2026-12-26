@@ -23,13 +23,13 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Locate and extract project
+      - name: Locate, document, package and build project
         run: |
           echo "Repository files:"
           ls -la
-          ZIP_FILE=$(find . -maxdepth 2 -iname '*.zip' | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 2 -iname 'AI_Amir_Project.zip' | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: ZIP file not found"
+            echo "ERROR: AI_Amir_Project.zip not found"
             exit 1
           fi
           echo "ZIP found: $ZIP_FILE"
@@ -42,6 +42,8 @@ jobs:
           fi
           echo "Project directory: $PROJECT_DIR"
           sed -i 's/singleLine = true/setSingleLine(true)/' "$PROJECT_DIR/app/src/main/java/com/example/a13assistant/MainActivity.kt"
+          cp PROJECT_REQUIREMENTS.md "$PROJECT_DIR/PROJECT_REQUIREMENTS.md"
+          (cd source && zip -qr ../AI_Amir_Project_updated.zip .)
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
@@ -53,10 +55,17 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          name: AI-Amir-updated-source-ZIP
+          path: AI_Amir_Project_updated.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
           name: AI-Amir-source-inspection
           path: |
             source/**/app/src/main/**
             source/**/app/build.gradle.kts
             source/**/settings.gradle.kts
             source/**/gradle.properties
+            source/**/PROJECT_REQUIREMENTS.md
           if-no-files-found: error
