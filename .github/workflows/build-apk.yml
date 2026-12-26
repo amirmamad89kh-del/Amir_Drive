@@ -1,4 +1,4 @@
-name: Build AI Amir APK
+name: Build Amir AI APK
 
 on:
   push:
@@ -13,17 +13,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
 
-      - name: Prepare, package and build AI Amir
+      - name: Prepare Android project
+        shell: bash
         run: |
           set -euo pipefail
           ZIP_FILE=$(find . -maxdepth 2 -iname 'AI_Amir_Project.zip' | head -n 1)
@@ -32,35 +31,69 @@ jobs:
           unzip -o "$ZIP_FILE" -d source
           PROJECT_DIR=$(find source -name settings.gradle.kts -printf '%h\n' | head -n 1)
           test -n "$PROJECT_DIR"
-          cp AI_Amir_Project_MainActivity_v1_1.kt "$PROJECT_DIR/app/src/main/java/com/example/a13assistant/MainActivity.kt"
-          sed -i 's/singleLine = true/setSingleLine(true)/' "$PROJECT_DIR/app/src/main/java/com/example/a13assistant/MainActivity.kt"
-          sed -i 's/versionCode = 1/versionCode = 2/; s/versionName = "1.0"/versionName = "1.1"/' "$PROJECT_DIR/app/build.gradle.kts"
-          python3 -c 'from pathlib import Path; p=Path("source")/Path("$PROJECT_DIR")/"app/src/main/AndroidManifest.xml"; s=p.read_text(); perms=["<uses-permission android:name=\"android.permission.CAMERA\" />", "<uses-permission android:name=\"android.permission.READ_SMS\" />"];
-          for x in perms: s=s if x in s else s.replace(">\n", ">\n    "+x+"\n", 1); p.write_text(s)'
+          APP_DIR="$PROJECT_DIR/app/src/main"
+          PKG_DIR="$APP_DIR/java/com/example/a13assistant"
+          mkdir -p "$PKG_DIR" "$APP_DIR/res/xml"
+          cp AI_Amir_Project_MainActivity_v1_1.kt "$PKG_DIR/MainActivity.kt"
+          cp AmirVoiceInteractionService.kt "$PKG_DIR/AmirVoiceInteractionService.kt"
+          cp AmirVoiceInteractionSessionService.kt "$PKG_DIR/AmirVoiceInteractionSessionService.kt"
+          cp AmirVoiceInteractionSession.kt "$PKG_DIR/AmirVoiceInteractionSession.kt"
           cp PROJECT_REQUIREMENTS.md "$PROJECT_DIR/PROJECT_REQUIREMENTS.md"
-          (cd source && zip -qr ../AI_Amir_Project_updated.zip .)
-          cd "$PROJECT_DIR"
-          gradle assembleDebug
+          cat > "$APP_DIR/res/xml/amir_voice_interaction.xml" <<'XML'
+          <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:sessionService="com.example.a13assistant.AmirVoiceInteractionSessionService"
+              android:supportsAssist="true"
+              android:supportsLaunchFromKeyguard="false" />
+          XML
+          export MANIFEST_PATH="$APP_DIR/AndroidManifest.xml"
+          python3 <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          path=os.environ["MANIFEST_PATH"]
+          android="http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android)
+          tree=ET.parse(path); root=tree.getroot()
+          for name in ["android.permission.INTERNET","android.permission.RECORD_AUDIO",
+                       "android.permission.CAMERA","android.permission.READ_SMS"]:
+              if not any(x.get("{%s}name"%android)==name for x in root.findall("uses-permission")):
+                  ET.SubElement(root,"uses-permission",{"{%s}name"%android:name})
+          app=root.find("application")
+          if app is None: raise SystemExit("Manifest has no application element")
+          app.set("{%s}label"%android,"Amir AI")
+          declarations=[
+            ("AmirVoiceInteractionService","android.service.voice.VoiceInteractionService",True),
+            ("AmirVoiceInteractionSessionService","android.service.voice.VoiceInteractionSessionService",False)
+          ]
+          for cls,action,is_main in declarations:
+              if not any(x.get("{%s}name"%android)==".%s"%cls for x in app.findall("service")):
+                  s=ET.SubElement(app,"service",{
+                    "{%s}name"%android:".%s"%cls,
+                    "{%s}permission"%android:"android.permission.BIND_VOICE_INTERACTION",
+                    "{%s}exported"%android:"true"
+                  })
+                  f=ET.SubElement(s,"intent-filter")
+                  ET.SubElement(f,"action",{"{%s}name"%android:action})
+                  if is_main:
+                      ET.SubElement(s,"meta-data",{
+                        "{%s}name"%android:"android.voice_interaction",
+                        "{%s}resource"%android:"@xml/amir_voice_interaction"
+                      })
+          tree.write(path,encoding="utf-8",xml_declaration=True)
+          PY
+          sed -i 's/versionCode = [0-9][0-9]*/versionCode = 3/; s/versionName = "[^"]*"/versionName = "2.0"/' "$PROJECT_DIR/app/build.gradle.kts"
+          (cd source && zip -qr ../Amir_AI_source.zip .)
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Build debug APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AI-Amir-debug-APK
-          path: source/**/app/build/outputs/apk/debug/*.apk
+          name: Amir-AI-debug-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
       - uses: actions/upload-artifact@v4
         with:
-          name: AI-Amir-updated-source-ZIP
-          path: AI_Amir_Project_updated.zip
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AI-Amir-source-inspection
-          path: |
-            source/**/app/src/main/**
-            source/**/app/build.gradle.kts
-            source/**/settings.gradle.kts
-            source/**/gradle.properties
-            source/**/PROJECT_REQUIREMENTS.md
+          name: Amir-AI-source-ZIP
+          path: Amir_AI_source.zip
           if-no-files-found: error

@@ -3,6 +3,7 @@ package com.example.a13assistant
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.role.RoleManager
 import android.content.Context
 import android.hardware.camera2.CameraManager
 import android.net.Uri
@@ -45,6 +46,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         buildInterface()
         restoreHistory()
+        if (intent?.action == Intent.ACTION_ASSIST) window.decorView.post { startVoiceInput() }
     }
 
     override fun onInit(result: Int) {
@@ -75,7 +77,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             setOnClickListener { newChat() }
         }
+        val assistant = Button(this).apply {
+            text = "دستیار پیش‌فرض"
+            isAllCaps = false
+            setOnClickListener { requestAssistantRole() }
+        }
         header.addView(title, LinearLayout.LayoutParams(0, dp(52), 1f))
+        header.addView(assistant, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
         header.addView(clear, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
 
         val scroll = ScrollView(this).apply { isFillViewport = true }
@@ -125,6 +133,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(status, matchWrap())
         root.addView(composer, matchWrap())
         setContentView(root)
+    }
+
+    private fun requestAssistantRole() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            showStatus("انتخاب دستیار پیش‌فرض به نسخه جدیدتر اندروید نیاز دارد.")
+            return
+        }
+        try {
+            val manager = getSystemService(RoleManager::class.java)
+            if (manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 47)
+            } else {
+                showStatus("این نسخه اندروید نقش دستیار پیش‌فرض را ارائه نمی‌کند.")
+            }
+        } catch (_: Exception) {
+            showStatus("بازکردن تنظیم انتخاب دستیار ممکن نشد.")
+        }
     }
 
     private fun sendMessage() {
