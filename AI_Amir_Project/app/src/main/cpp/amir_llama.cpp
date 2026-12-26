@@ -15,7 +15,6 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_example_a13assistant_AmirAiEngine
     llama_backend_init();
     llama_model_params params = llama_model_default_params();
     params.n_gpu_layers = 0;
-    params.use_mmap = true;
     g_model = llama_model_load_from_file(path, params);
     env->ReleaseStringUTFChars(jpath, path);
     return g_model ? JNI_TRUE : JNI_FALSE;
