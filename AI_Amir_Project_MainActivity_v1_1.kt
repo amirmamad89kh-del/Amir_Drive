@@ -330,12 +330,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun modelFile(): File = File(getExternalFilesDir(null) ?: filesDir, modelFileName)
 
+    // The GGUF model is packaged inside the APK and copied locally on first use.
+    private fun installBundledModel(): Boolean {
+        val target = modelFile()
+        if (target.exists() && target.length() > 300_000_000L) return true
+        return try {
+            assets.open(modelFileName).use { input ->
+                target.parentFile?.mkdirs()
+                target.outputStream().buffered().use { output -> input.copyTo(output) }
+            }
+            target.exists() && target.length() > 300_000_000L
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun showAiEngineInfo() {
         val file = modelFile()
         val message = if (file.exists() && file.length() > 300_000_000L) {
-            "مدل هوش مصنوعی روی گوشی موجود است. پاسخ‌ها به‌صورت محلی تولید می‌شوند."
+            "مدل هوش مصنوعی روی گوشی آماده است. پاسخ‌ها به‌صورت محلی تولید می‌شوند."
         } else {
-            "برای فعال‌شدن مغز Amir AI باید مدل Qwen 2.5 را یک‌بار دانلود کنی (حدود ۴۹۱ مگابایت). پس از دانلود، پاسخ‌گویی آفلاین انجام می‌شود."
+            "مدل Qwen 2.5 داخل بسته نصب برنامه قرار دارد و هنگام اولین استفاده، بدون دانلود اینترنتی جداگانه روی گوشی آماده می‌شود. برای کپی مدل به فضای خالی کافی نیاز است."
         }
         AlertDialog.Builder(this).setTitle("Amir AI Engine").setMessage(message)
             .setNegativeButton("بستن", null)
@@ -405,8 +420,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun askLocalAi() {
         val file = modelFile()
         if (!file.exists() || file.length() < 300_000_000L) {
-            startModelDownload()
-            addMessage("امیر", "موتور هوش مصنوعی هنوز روی گوشی نصب نیست. دانلود مدل حدود ۴۹۱ مگابایت است؛ بعد از کامل‌شدن دانلود، سؤالت را دوباره بفرست.")
+            showStatus("در حال آماده‌سازی موتور هوش مصنوعی همراه برنامه…")
+            aiExecutor.execute {
+                val installed = installBundledModel()
+                runOnUiThread {
+                    if (installed) {
+                        showStatus("موتور هوش مصنوعی آماده شد؛ در حال پردازش پیام…")
+                        askLocalAi()
+                    } else {
+                        addMessage("امیر", "فایل مدل همراه برنامه پیدا نشد یا کپی آن کامل نشد. این نسخه باید با مدل داخلی ساخته شود.")
+                        showStatus("آماده‌سازی مدل ناموفق بود.")
+                    }
+                }
+            }
             return
         }
         val prompt = buildAiPrompt()
