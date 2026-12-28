@@ -68,7 +68,7 @@ Java_com_example_a13assistant_AmirAiEngine_nativeGenerate(
         llama_sampler_chain_default_params());
     // Penalize repeated phrases/tokens, then use conservative sampling for stability.
     llama_sampler_chain_add(sampler,
-        llama_sampler_init_penalties(96, 1.12f, 0.0f, 0.0f));
+        llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 96, 1.12f, 0.0f, 0.0f));
     llama_sampler_chain_add(sampler, llama_sampler_init_top_k(30));
     llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.86f, 1));
     llama_sampler_chain_add(sampler, llama_sampler_init_min_p(0.05f, 1));
