@@ -119,7 +119,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(android.graphics.Color.WHITE)
             background = roundedBackground(android.graphics.Color.rgb(38, 45, 59), 24)
             setOnClickListener { showEntrySettings(this) }
-            contentDescription = "Settings"
+            contentDescription = "تنظیمات"
         }
         top.addView(brand, LinearLayout.LayoutParams(0, dp(52), 1f))
         top.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
@@ -132,19 +132,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
         val heading = TextView(this).apply {
-            text = "Welcome to AI Amir"
+            text = "به AI Amir خوش آمدی"
             textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(android.graphics.Color.WHITE)
         }
         val caption = TextView(this).apply {
-            text = "Create an account to get started"
+            text = "برای شروع، وارد حساب خود شو"
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(android.graphics.Color.LTGRAY)
         }
         val register = Button(this).apply {
-            text = "Register"
+            text = "شروع گفتگو"
             textSize = 17f
             isAllCaps = false
             setTextColor(android.graphics.Color.WHITE)
@@ -180,20 +180,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun showManagerCodeDialog() {
         val codeInput = EditText(this).apply {
-            hint = "Manager access code"
+            hint = "رمز ورود مدیر"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             textDirection = View.TEXT_DIRECTION_LTR
         }
         AlertDialog.Builder(this)
-            .setTitle("Manager access")
-            .setMessage("Enter your private manager code.")
+            .setTitle("ورود مدیر")
+            .setMessage("رمز اختصاصی مدیریت را وارد کن.")
             .setView(codeInput)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue") { _, _ ->
+            .setNegativeButton("لغو", null)
+            .setPositiveButton("ادامه") { _, _ ->
                 if (codeInput.text.toString().trim() == managerCode) {
                     showManagerDashboard()
                 } else {
-                    Toast.makeText(this, "Incorrect manager code.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "رمز مدیریت اشتباه است.", Toast.LENGTH_SHORT).show()
                 }
             }.show()
     }
@@ -323,8 +323,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         val voice = TextView(this).apply {
-            text = "🎙"
-            textSize = 19f
+            text = "میک"
+            textSize = 13f
             gravity = Gravity.CENTER
             setTextColor(textColor)
             contentDescription = "ورودی صوتی"
