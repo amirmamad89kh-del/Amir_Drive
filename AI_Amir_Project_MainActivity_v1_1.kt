@@ -191,11 +191,37 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue") { _, _ ->
                 if (codeInput.text.toString().trim() == managerCode) {
-                    Toast.makeText(this, "Code accepted. Manager dashboard is not connected yet.", Toast.LENGTH_LONG).show()
+                    showManagerDashboard()
                 } else {
                     Toast.makeText(this, "Incorrect manager code.", Toast.LENGTH_SHORT).show()
                 }
             }.show()
+    }
+
+    private fun showManagerDashboard() {
+        val options = arrayOf(
+            "تنظیم اتصال هوش مصنوعی",
+            "وضعیت موتور هوش مصنوعی",
+            "اطلاعات خرید اشتراک",
+            "درباره پنل مدیریت"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("پنل مدیریت AI Amir")
+            .setMessage("دسترسی مدیر تأیید شد. یک بخش را انتخاب کن:")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> showGeminiSettings()
+                    1 -> showAiEngineInfo()
+                    2 -> showSubscriptionInfo()
+                    3 -> AlertDialog.Builder(this)
+                        .setTitle("امکانات پنل مدیریت")
+                        .setMessage("در این نسخه، تنظیم اتصال هوش مصنوعی و بررسی وضعیت موتور در دسترس است. مدیریت کاربران و تمدید اشتراک پس از راه‌اندازی سرور مدیریت فعال می‌شود.")
+                        .setPositiveButton("باشه", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("بستن", null)
+            .show()
     }
 
     private fun roundedBackground(color: Int, radiusDp: Int): android.graphics.drawable.GradientDrawable =
