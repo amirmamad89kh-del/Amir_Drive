@@ -46,6 +46,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val requestSmsReadCode = 45
     private var requestedTorchState: Boolean? = null
     private val speechCode = 42
+    private val imagePickCode = 51
+    private val filePickCode = 52
+    private val managerCode = "Amir1405"
     private val prefs by lazy { getSharedPreferences("ai_amir_chat", MODE_PRIVATE) }
     private var activeChatId: String = "default"
     private var pendingBluetoothAction: String = ""
@@ -187,7 +190,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setView(codeInput)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue") { _, _ ->
-                if (codeInput.text.toString() == "cs2hgfuil") {
+                if (codeInput.text.toString().trim() == managerCode) {
                     Toast.makeText(this, "Code accepted. Manager dashboard is not connected yet.", Toast.LENGTH_LONG).show()
                 } else {
                     Toast.makeText(this, "Incorrect manager code.", Toast.LENGTH_SHORT).show()
@@ -256,8 +259,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (action == EditorInfo.IME_ACTION_SEND) { sendMessage(); true } else false
             }
         }
+        val attach = Button(this).apply {
+            text = "+"
+            textSize = 23f
+            isAllCaps = false
+            contentDescription = "افزودن عکس یا فایل"
+            setOnClickListener { showAttachmentMenu(this) }
+        }
         val voice = Button(this).apply {
-            text = "صدا"
+            text = "ویس"
             isAllCaps = false
             setOnClickListener { startVoiceInput() }
         }
@@ -266,6 +276,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             setOnClickListener { sendMessage() }
         }
+        composer.addView(attach, LinearLayout.LayoutParams(dp(46), dp(52)))
         composer.addView(input, LinearLayout.LayoutParams(0, dp(54), 1f))
         composer.addView(voice, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)))
         composer.addView(send, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)))
@@ -777,6 +788,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         catch (_: Exception) { "دسترسی به وضعیت بلوتوث ممکن نشد." }
     }
 
+    private fun showAttachmentMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("ارسال عکس").setOnMenuItemClickListener {
+                pickAttachment("image/*", imagePickCode); true
+            }
+            menu.add("ارسال فایل").setOnMenuItemClickListener {
+                pickAttachment("*/*", filePickCode); true
+            }
+        }.show()
+    }
+
+    private fun pickAttachment(type: String, requestCode: Int) {
+        try {
+            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                this.type = type
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            startActivityForResult(Intent.createChooser(intent, "انتخاب پیوست"), requestCode)
+        } catch (_: Exception) {
+            showStatus("بازکردن انتخاب‌گر فایل ممکن نشد.")
+        }
+    }
+
     private fun startVoiceInput() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestAudioCode)
@@ -794,7 +828,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     @Deprecated("Handled for compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == speechCode && resultCode == RESULT_OK) {
+        if ((requestCode == imagePickCode || requestCode == filePickCode) && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) {
+                val kind = if (requestCode == imagePickCode) "عکس" else "فایل"
+                addMessage("شما", "پیوست انتخاب شد: $kind\n$uri")
+                showStatus("پیوست انتخاب شد؛ ارسال محتوای عکس و فایل به هوش مصنوعی هنوز به اتصال سرورِ چندرسانه‌ای نیاز دارد.")
+            }
+        } else if (requestCode == speechCode && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             if (!spoken.isNullOrBlank()) { addMessage("شما", spoken); handleMessage(spoken) }
         }
