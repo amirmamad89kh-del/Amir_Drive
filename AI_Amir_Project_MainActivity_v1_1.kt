@@ -51,8 +51,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingBluetoothAction: String = ""
     private val aiExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var aiModelLoaded = false
-    private val modelFileName = "amir-qwen2.5-0.5b-q4km.gguf"
-    private val modelUrl = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+    private val modelFileName = "amir-qwen2.5-1.5b-q4km.gguf"
+    private val modelUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"
     private val downloadPrefs by lazy { getSharedPreferences("amir_ai_engine", MODE_PRIVATE) }
     private val modelDownloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
