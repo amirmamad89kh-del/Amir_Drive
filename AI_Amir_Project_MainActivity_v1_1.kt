@@ -231,81 +231,118 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
     private fun buildChatInterface() {
+        val bg = android.graphics.Color.rgb(33, 33, 33)
+        val panel = android.graphics.Color.rgb(48, 48, 48)
+        val textColor = android.graphics.Color.rgb(236, 236, 236)
+        val muted = android.graphics.Color.rgb(170, 170, 170)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(14), dp(12), dp(14), dp(10))
+            setPadding(dp(14), dp(8), dp(14), dp(10))
+            setBackgroundColor(bg)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(2), 0, dp(2), dp(4))
         }
         val title = TextView(this).apply {
             text = "AI Amir"
-            textSize = 23f
+            textSize = 20f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
+            setTextColor(textColor)
         }
-        val menu = Button(this).apply {
+        val newChat = TextView(this).apply {
+            text = "＋"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            background = roundedBackground(panel, 24)
+            contentDescription = "گفت‌وگوی جدید"
+            setOnClickListener { newChat() }
+        }
+        val menu = TextView(this).apply {
             text = "⋮"
             textSize = 25f
-            isAllCaps = false
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            background = roundedBackground(panel, 24)
             contentDescription = "منوی بیشتر"
             setOnClickListener { showMainMenu(this) }
         }
-        header.addView(title, LinearLayout.LayoutParams(0, dp(52), 1f))
-        header.addView(menu, LinearLayout.LayoutParams(dp(48), dp(48)))
-
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        header.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(newChat, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(8) })
+        header.addView(menu, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, dp(8), 0, dp(8))
+        }
         messages = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(2), dp(8), dp(2), dp(8))
         }
         scroll.addView(messages)
-
         status = TextView(this).apply {
-            text = "آماده‌ام؛ پیام بده یا فرمان صوتی را بزن."
-            textSize = 12f
+            text = "آماده‌ام؛ پیام خود را بنویس."
+            textSize = 11f
             gravity = Gravity.CENTER
-            setPadding(0, dp(5), 0, dp(5))
+            setTextColor(muted)
+            setPadding(dp(4), dp(5), dp(4), dp(7))
         }
         val composer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(5), dp(7), dp(5))
+            background = roundedBackground(panel, 28)
+        }
+        val attach = TextView(this).apply {
+            text = "+"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            contentDescription = "افزودن عکس یا فایل"
+            setOnClickListener { showAttachmentMenu(this) }
         }
         input = EditText(this).apply {
-            hint = "پیامت را بنویس…"
-            textSize = 16f
+            hint = "پیامی برای AI Amir بنویس"
+            textSize = 15f
+            setTextColor(textColor)
+            setHintTextColor(muted)
             setSingleLine(true)
             gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
             imeOptions = EditorInfo.IME_ACTION_SEND
+            background = null
+            setPadding(dp(8), 0, dp(8), 0)
             setOnEditorActionListener { _, action, _ ->
                 if (action == EditorInfo.IME_ACTION_SEND) { sendMessage(); true } else false
             }
         }
-        val attach = Button(this).apply {
-            text = "+"
-            textSize = 23f
-            isAllCaps = false
-            contentDescription = "افزودن عکس یا فایل"
-            setOnClickListener { showAttachmentMenu(this) }
-        }
-        val voice = Button(this).apply {
-            text = "ویس"
-            isAllCaps = false
+        val voice = TextView(this).apply {
+            text = "🎙"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            contentDescription = "ورودی صوتی"
             setOnClickListener { startVoiceInput() }
         }
-        val send = Button(this).apply {
-            text = "ارسال"
-            isAllCaps = false
+        val send = TextView(this).apply {
+            text = "↑"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBackground(android.graphics.Color.rgb(16, 163, 127), 24)
+            contentDescription = "ارسال پیام"
             setOnClickListener { sendMessage() }
         }
-        composer.addView(attach, LinearLayout.LayoutParams(dp(46), dp(52)))
-        composer.addView(input, LinearLayout.LayoutParams(0, dp(54), 1f))
-        composer.addView(voice, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)))
-        composer.addView(send, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)))
+        composer.addView(attach, LinearLayout.LayoutParams(dp(42), dp(44)))
+        composer.addView(input, LinearLayout.LayoutParams(0, dp(44), 1f))
+        composer.addView(voice, LinearLayout.LayoutParams(dp(40), dp(44)))
+        composer.addView(send, LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(header, matchWrap())
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(status, matchWrap())
@@ -667,17 +704,33 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun addMessage(who: String, body: String, save: Boolean = true) {
+        val isUser = who == "شما"
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = if (isUser) Gravity.START else Gravity.END
+            setPadding(dp(2), dp(3), dp(2), dp(3))
+        }
         val bubble = TextView(this).apply {
-            text = "$who\n$body"
+            text = body
             textSize = 15f
             gravity = Gravity.RIGHT
-            setTextColor(0xFF202124.toInt())
-            setPadding(dp(13), dp(10), dp(13), dp(10))
-            setBackgroundColor(if (who == "شما") 0xFFE8F0FE.toInt() else 0xFFF1F3F4.toInt())
+            setTextColor(if (isUser) 0xFFF2F2F2.toInt() else 0xFFE6E6E6.toInt())
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            background = roundedBackground(
+                if (isUser) 0xFF424242.toInt() else 0xFF303030.toInt(),
+                20
+            )
         }
-        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.bottomMargin = dp(8)
-        messages.addView(bubble, lp)
+        val lp = LinearLayout.LayoutParams(
+            if (isUser) dp(300).coerceAtMost(resources.displayMetrics.widthPixels - dp(56))
+            else ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        row.addView(bubble, lp)
+        messages.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(7)
+        })
         if (save) {
             val key = "history_$activeChatId"
             val old = prefs.getString(key, "").orEmpty()
