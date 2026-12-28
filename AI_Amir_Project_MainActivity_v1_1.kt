@@ -413,14 +413,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val rows = history.split('\n').takeLast(12)
         val prompt = StringBuilder()
         prompt.append("<|im_start|>system\n")
-        prompt.append("تو Amir AI هستی؛ یک دستیار هوشمند دقیق، مفید و مؤدب. زبان پیش‌فرض پاسخ فارسی است. پاسخ‌ها را روشن و متناسب با سؤال بنویس. اگر چیزی را نمی‌دانی، صادقانه بگو و اطلاعات ساختگی نساز.\n<|im_end|>\n")
+        prompt.append(
+            "تو دستیار فارسی‌زبان AI Amir هستی. فقط به آخرین پیام کاربر پاسخ بده و از تاریخچه فقط برای فهم زمینه استفاده کن. " +
+            "پاسخ را مستقیم، دقیق و طبیعی بنویس. اگر سؤال مبهم است یک سؤال کوتاه برای روشن‌شدن آن بپرس. " +
+            "اطلاعات، منبع، قابلیت یا کاری را که واقعاً نمی‌دانی یا انجام نداده‌ای، جعل نکن. " +
+            "از تکرار سؤال، تکرار جمله‌ها، مقدمه‌های بی‌ربط و خروجی انگلیسی خودداری کن؛ مگر کاربر انگلیسی بخواهد. " +
+            "برای درخواست ساده پاسخ کوتاه بده و برای درخواست آموزشی مرحله‌به‌مرحله توضیح بده.\n<|im_end|>\n"
+        )
         for (line in rows) {
             try {
                 val decoded = String(android.util.Base64.decode(line, android.util.Base64.DEFAULT), Charsets.UTF_8)
                 val pair = decoded.split('\t', limit = 2)
                 if (pair.size == 2) {
                     val role = if (pair[0] == "شما") "user" else if (pair[0] == "امیر") "assistant" else continue
-                    prompt.append("<|im_start|>").append(role).append('\n').append(pair[1]).append("<|im_end|>\n")
+                    val content = pair[1].trim().takeLast(1800)
+                    if (content.isNotBlank()) {
+                        prompt.append("<|im_start|>").append(role).append('\n')
+                            .append(content).append("<|im_end|>\n")
+                    }
                 }
             } catch (_: Exception) { }
         }
