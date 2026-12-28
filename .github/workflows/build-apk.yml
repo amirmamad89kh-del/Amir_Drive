@@ -81,6 +81,8 @@ jobs:
           tree.write(path,encoding="utf-8",xml_declaration=True)
           PY
           sed -i 's/versionCode = [0-9][0-9]*/versionCode = 6/; s/versionName = "[^"]*"/versionName = "2.3"/' "$PROJECT_DIR/app/build.gradle.kts"
+          # GGUF is already compressed; do not make Gradle load the multi-GB model to recompress it.
+          printf '\nandroid { androidResources { noCompress += "gguf" } }\n' >> "$PROJECT_DIR/app/build.gradle.kts"
           (cd source && zip -qr ../Amir_AI_source.zip .)
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Build local Amir AI inference engine
