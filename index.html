@@ -393,6 +393,7 @@ const cityMapUrl='./3d-city-downtown-9-high.glb';
 let cityMapReady=false;
 new GLTFLoader().load(cityMapUrl,gltf=>{
  const cityMap=gltf.scene;
+ try{
  cityMap.name='ACTIVE_DOWNTOWN_CITY_MAP';
  cityMap.updateMatrixWorld(true);
  let bounds;try{bounds=safeObjectBounds(cityMap);}catch(error){console.error('City map bounds calculation failed',error);throw error;}
@@ -484,6 +485,12 @@ console.info('Precise city collision meshes ready',cityCollisionMeshes.length);
 city.add(cityMap);
  cityMapReady=true;
  console.info('Downtown map loaded',{dimensions:dims.toArray(),scale:mapScale});
+ }catch(citySetupError){
+  // A valid GLB must remain usable even if optional alignment, material or collision setup fails.
+  console.error('City enhancement failed; keeping the original loaded map',citySetupError,citySetupError?.stack);
+  try{cityMap.updateMatrixWorld(true);if(cityMap.parent!==city)city.add(cityMap);cityMap.visible=true;cityMapReady=true;console.warn('Original city map attached in compatibility mode');}
+  catch(cityFallbackError){console.error('City compatibility fallback failed',cityFallbackError,cityFallbackError?.stack);}
+ }
 },undefined,error=>{
  console.error('Downtown map failed to load',error);
  const warning=document.createElement('div');
