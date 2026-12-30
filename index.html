@@ -126,6 +126,16 @@ button:active{filter:brightness(1.35)}
 })();
 </script>
 <script type="module">
+// Wait for the persistent map cache to control this page before loading any GLB files.
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+ try {
+  await navigator.serviceWorker.register('./sw.js', {scope:'./'});
+  await navigator.serviceWorker.ready;
+ } catch (error) {
+  console.warn('Persistent city cache is unavailable; using normal network loading.', error);
+ }
+}
+
 const amirBoot={lastError:'',activated:false};
 window.addEventListener('error',event=>{
  amirBoot.lastError=event.message||'خطای اجرای جاوااسکریپت';
