@@ -246,6 +246,26 @@ carStudioEnvironment.mapping=THREE.EquirectangularReflectionMapping;
 carStudioEnvironment.colorSpace=THREE.SRGBColorSpace;
 carStudioEnvironment.needsUpdate=true;scene.environment=carStudioEnvironment;
 const mat=(color,roughness=.86,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+function applyPremiumCarMaterials(root){
+ if(!root)return;
+ const fineNoise=noiseTexture(512,true);
+ root.traverse(object=>{
+  if(!object.isMesh||!object.material)return;
+  const applyOne=material=>{
+   if(!material||!material.isMeshStandardMaterial||material.isMeshPhysicalMaterial)return material;
+   const physical=new THREE.MeshPhysicalMaterial().copy(material);
+   physical.clearcoat=.92;
+   physical.clearcoatRoughness=.12;
+   physical.roughness=Math.min(.72,Math.max(.18,physical.roughness??.35));
+   if(!physical.roughnessMap)physical.roughnessMap=fineNoise;
+   physical.envMapIntensity=Math.max(1.15,physical.envMapIntensity||1);
+   physical.needsUpdate=true;
+   return physical;
+  };
+  object.material=Array.isArray(object.material)?object.material.map(applyOne):applyOne(object.material);
+  object.castShadow=true;object.receiveShadow=true;
+ });
+}
 function noiseTexture(size=1024,rough=false){const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.fillStyle=rough?'#b8b8b8':'#555';x.fillRect(0,0,size,size);for(let octave=0;octave<4;octave++){const step=[32,12,4,1][octave],alpha=[.22,.16,.12,.08][octave];for(let y=0;y<size;y+=step)for(let z=0;z<size;z+=step){const n=Math.floor(90+Math.random()*165);x.globalAlpha=alpha;x.fillStyle='rgb('+n+','+n+','+n+')';x.fillRect(z,y,step,step)}}x.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);t.anisotropy=4;t.colorSpace=rough?THREE.NoColorSpace:THREE.SRGBColorSpace;return t}
 const asphalt=new THREE.MeshStandardMaterial({color:0x62676b,map:noiseTexture(256),roughness:.97,roughnessMap:noiseTexture(256,true)});
 const sidewalkMat=mat(0x999b96),lineMat=mat(0xe9e1c9,.8),grassMat=mat(0x58724e);
@@ -256,7 +276,30 @@ const cityColliders=[];
 const cityCollisionMeshes=[];
 const cityRaycaster=new THREE.Raycaster();
 const garageGroup=new THREE.Group();scene.add(garageGroup);
-const garageFloor=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x252a30,roughness:.72,metalness:.18}));garageFloor.rotation.x=-Math.PI/2;garageFloor.position.y=-.12;garageGroup.add(garageFloor);
+const garageFloorGeometry=new THREE.PlaneGeometry(90,90);
+const garageReflectionTarget=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true});
+const garageFloorMaterial=new THREE.ShaderMaterial({
+ uniforms:{tReflection:{value:garageReflectionTarget.texture},baseColor:{value:new THREE.Color(0x171d25)},reflectivity:{value:.72}},
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`uniform sampler2D tReflection;uniform vec3 baseColor;uniform float reflectivity;varying vec2 vUv;void main(){vec3 reflected=texture2D(tReflection,vec2(vUv.x,1.0-vUv.y)).rgb;float edge=pow(1.0-abs(vUv.y-.5)*2.0,2.0);gl_FragColor=vec4(mix(baseColor,reflected,reflectivity*(.55+.45*edge)),1.0);}`
+});
+const garageFloor=new THREE.Mesh(garageFloorGeometry,garageFloorMaterial);garageFloor.rotation.x=-Math.PI/2;garageFloor.position.y=-.105;garageFloor.receiveShadow=true;garageGroup.add(garageFloor);
+let garageReflectionBusy=false;
+garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
+ if(garageReflectionBusy||!garageGroup.visible)return;
+ garageReflectionBusy=true;
+ const oldVisible=garageFloor.visible,oldTarget=activeRenderer.getRenderTarget(),oldXr=activeRenderer.xr.enabled,oldShadow=activeRenderer.shadowMap.autoUpdate;
+ try{
+  const mirrorCamera=activeCamera.clone();
+  const p=new THREE.Vector3(),look=new THREE.Vector3(),up=activeCamera.up.clone();
+  activeCamera.getWorldPosition(p);p.y=2*garageFloor.position.y-p.y;
+  look.set(0,0,-1).applyQuaternion(activeCamera.quaternion).add(activeCamera.position);look.y=2*garageFloor.position.y-look.y;
+  up.y=-up.y;mirrorCamera.position.copy(p);mirrorCamera.up.copy(up);mirrorCamera.lookAt(look);mirrorCamera.updateMatrixWorld(true);
+  garageFloor.visible=false;activeRenderer.xr.enabled=false;activeRenderer.shadowMap.autoUpdate=false;
+  activeRenderer.setRenderTarget(garageReflectionTarget);activeRenderer.clear();activeRenderer.render(activeScene,mirrorCamera);
+ }catch(error){console.warn('Garage planar reflection skipped',error)}
+ finally{garageFloor.visible=oldVisible;activeRenderer.setRenderTarget(oldTarget);activeRenderer.xr.enabled=oldXr;activeRenderer.shadowMap.autoUpdate=oldShadow;garageReflectionBusy=false;}
+};
 const garageWallMat=new THREE.MeshStandardMaterial({color:0x171c23,roughness:.88});function garageWall(w,h,d,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),garageWallMat);m.position.set(x,y,z);garageGroup.add(m)}garageWall(90,16,1,0,8,-17);garageWall(1,16,36,-22,8,0);garageWall(1,16,36,22,8,0);
 const garageCeiling=new THREE.Mesh(new THREE.PlaneGeometry(44,36),new THREE.MeshStandardMaterial({color:0x252a31,roughness:.9}));garageCeiling.rotation.x=Math.PI/2;garageCeiling.position.y=15;garageGroup.add(garageCeiling);
 const garageLightMat=new THREE.MeshBasicMaterial({color:0xd9edff});for(const x of [-12,-4,4,12]){const strip=new THREE.Mesh(new THREE.BoxGeometry(.32,.08,10),garageLightMat);strip.position.set(x,14.88,-1);garageGroup.add(strip);const light=new THREE.PointLight(0xc9e5ff,85,32,2);light.position.set(x,13.8,0);garageGroup.add(light)}for(const x of [-19,19]){const pillar=new THREE.Mesh(new THREE.BoxGeometry(.35,13,.35),new THREE.MeshStandardMaterial({color:0x555d66,metalness:.55,roughness:.38}));pillar.position.set(x,6.5,-8);garageGroup.add(pillar)}const garageLineMat=new THREE.MeshBasicMaterial({color:0xb12b5d});for(const x of [-5.5,5.5]){const line=new THREE.Mesh(new THREE.BoxGeometry(.09,.025,23),garageLineMat);line.position.set(x,-.095,-1);garageGroup.add(line)}
@@ -1227,6 +1270,11 @@ car.updateMatrixWorld(true);
 document.querySelector('#loading-copy').textContent='در حال بارگذاری همه ماشین‌ها و نقشه…';
 setLoadingStatus('در حال بررسی نهایی نقشه و چهار ماشین…');
 const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promise));
+ // Apply the premium PBR finish after GLB materials and model-specific overrides are ready.
+ for(const modelRoot of [purpleModel,gtrModel,blueCustomModel,peugeot206Model])applyPremiumCarMaterials(modelRoot);
+ // Keep city surfaces physically based while retaining their authored textures.
+ city.traverse(object=>{if(object.isMesh){object.receiveShadow=true;object.castShadow=/tree|pole|lamp|sign|building/i.test(String(object.name||''));}});
+
 const failedAssets=assetResults.map((result,index)=>result.status==='rejected'?amirAssetTasks[index].url:null).filter(Boolean);
 if(failedAssets.length){
  const names=failedAssets.map(url=>url.includes('3d-city')?'نقشه شهر':url.includes('mint.gg')?'ماشین بنفش':url.includes('gt-race')?'ماشین GT':url.includes('1990s-tuner')?'ماشین آبی':'پژو ۲۰۶');
