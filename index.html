@@ -172,26 +172,42 @@ const GLTFLoader = runtime.GLTFLoader;
  // drivers/models expose incomplete geometry bounds; skip invalid meshes
  // instead of letting a missing vector stop the entire loading sequence.
  function safeObjectBounds(root){
-  const result=new THREE.Box3();
+  // Always return a complete, finite Box3. Imported GLBs may contain empty
+  // meshes or incomplete bounds; those must never stop the loading pipeline.
+  const result=new THREE.Box3(
+   new THREE.Vector3(0,0,0),
+   new THREE.Vector3(0,0,0)
+  );
   if(!root)return result;
+  let hasPoint=false;
   try{root.updateWorldMatrix(true,true);}catch(error){console.warn('Could not update model matrices',error);}
-  const point=new THREE.Vector3();
-  root.traverse(object=>{
-   const geometry=object.geometry;
-   if(!object.isMesh||!geometry)return;
-   try{
-    if(!geometry.boundingBox&&typeof geometry.computeBoundingBox==='function')geometry.computeBoundingBox();
-    const local=geometry.boundingBox;
-    if(!local||!local.min||!local.max)return;
-    const values=[local.min.x,local.min.y,local.min.z,local.max.x,local.max.y,local.max.z];
-    if(!values.every(Number.isFinite))return;
-    for(let mask=0;mask<8;mask++){
-     point.set(mask&1?local.max.x:local.min.x,mask&2?local.max.y:local.min.y,mask&4?local.max.z:local.min.z);
-     point.applyMatrix4(object.matrixWorld);
-     if(Number.isFinite(point.x)&&Number.isFinite(point.y)&&Number.isFinite(point.z))result.expandByPoint(point);
-    }
-   }catch(error){console.warn('Skipping invalid mesh bounds',object.name||'(unnamed mesh)',error);}
-  });
+  const point=new THREE.Vector3(0,0,0);
+  try{
+   root.traverse(object=>{
+    if(!object||!object.isMesh||!object.geometry)return;
+    try{
+     const geometry=object.geometry;
+     if(!geometry.boundingBox&&typeof geometry.computeBoundingBox==='function')geometry.computeBoundingBox();
+     const local=geometry.boundingBox;
+     if(!local||!local.min||!local.max)return;
+     const values=[local.min.x,local.min.y,local.min.z,local.max.x,local.max.y,local.max.z];
+     if(!values.every(Number.isFinite))return;
+     if(!object.matrixWorld||!object.matrixWorld.elements)return;
+     for(let mask=0;mask<8;mask++){
+      point.set(mask&1?local.max.x:local.min.x,mask&2?local.max.y:local.min.y,mask&4?local.max.z:local.min.z);
+      point.applyMatrix4(object.matrixWorld);
+      if(Number.isFinite(point.x)&&Number.isFinite(point.y)&&Number.isFinite(point.z)){
+       if(!hasPoint){result.min.copy(point);result.max.copy(point);hasPoint=true;}
+       else result.expandByPoint(point);
+      }
+     }
+    }catch(error){console.warn('Skipping invalid mesh bounds',object.name||'(unnamed mesh)',error);}
+   });
+  }catch(error){console.warn('Model bounds traversal failed',error);}
+  if(!hasPoint){
+   result.min.set(0,0,0);
+   result.max.set(0,0,0);
+  }
   return result;
  }
 
