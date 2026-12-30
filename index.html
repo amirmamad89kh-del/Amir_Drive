@@ -1336,7 +1336,7 @@ document.querySelector('#loading-copy').textContent='در حال بارگذار�
 setLoadingStatus('در حال بررسی نهایی نقشه و چهار ماشین…');
 const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promise));
  // Apply the premium PBR finish after GLB materials and model-specific overrides are ready.
- for(const modelRoot of [purpleModel,gtrModel,blueCustomModel,peugeot206Model])applyPremiumCarMaterials(modelRoot);
+ for(const modelRoot of [purpleModel,camaroModel,blueCustomModel,peugeot206Model])applyPremiumCarMaterials(modelRoot);
  // Keep city surfaces physically based while retaining their authored textures.
  city.traverse(object=>{if(object.isMesh){object.receiveShadow=true;object.castShadow=/tree|pole|lamp|sign|building/i.test(String(object.name||''));}});
 
