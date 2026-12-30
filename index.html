@@ -258,7 +258,7 @@ GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
     setLoadingStatus('در حال پردازش مدل '+label+'…');
     if(onLoad)onLoad(gltf);
     finish(true,gltf);
-   }catch(error){finish(false,error);console.error('GLB processing failed',url,error);}
+   }catch(error){finish(false,error);console.error('GLB processing failed',url,error,error?.stack);setLoadingStatus('خطای پردازش '+label+': '+(error?.message||'نامشخص'));}
   },event=>{
    if(event&&event.lengthComputable&&event.total>0){
     const percent=Math.max(0,Math.min(100,Math.round(event.loaded/event.total*100)));
@@ -1157,11 +1157,30 @@ new GLTFLoader().load(peugeot206Url,gltf=>{
  document.getElementById('car-load-notice')?.remove();
  console.info('Peugeot 206 loaded',{meshCount,wheelPivotCount:peugeot206Wheels.length,dimensions:finalDims.toArray(),polygonDensity4x:subdivisionStats});
  }catch(processError){
-  console.error('Peugeot 206 processing failed',processError);
-  peugeot206Ready=false;peugeot206Model.visible=false;
-  let warning=document.getElementById('car-load-notice');
-  if(!warning){warning=document.createElement('div');warning.id='car-load-notice';warning.style.cssText='position:fixed;top:52px;left:12px;z-index:9999;background:#8b1028;color:white;padding:10px;border-radius:8px;font:12px Tahoma';document.body.appendChild(warning);}
-  warning.textContent='خطای پردازش پژو ۲۰۶: '+(processError?.message||'خطای نامشخص');
+  console.error('Peugeot 206 processing failed; using safe raw-model fallback',processError,processError?.stack);
+  // A cosmetic/wheel-processing failure must not block the whole game.
+  // Reuse the already downloaded GLB with conservative transforms.
+  try{
+   const fallbackModel=gltf.scene;
+   fallbackModel.traverse(obj=>{
+    if(!obj?.isMesh)return;
+    obj.visible=true;obj.frustumCulled=false;
+    if(obj.material){
+     const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+     for(const material of mats)if(material){try{material.side=THREE.DoubleSide;material.needsUpdate=true;}catch(_){}}
+    }
+   });
+   peugeot206Model.clear();
+   peugeot206Model.add(fallbackModel);
+   peugeot206Ready=true;
+   peugeot206Model.visible=selectedCar==='peugeot206';
+   setLoadingStatus('پژو ۲۰۶ با حالت سازگاری بارگذاری شد؛ جزئیات جانبی غیرفعال شدند.');
+   console.warn('Peugeot 206 safe fallback active');
+  }catch(fallbackError){
+   console.error('Peugeot 206 fallback failed',fallbackError,fallbackError?.stack);
+   peugeot206Ready=false;peugeot206Model.visible=false;
+   setLoadingStatus('خطای واقعی پردازش پژو ۲۰۶: '+(fallbackError?.message||processError?.message||'نامشخص'));
+  }
  }
 },undefined,error=>{
  console.error('Peugeot 206 model failed to load',error);peugeot206Ready=false;peugeot206Model.visible=false;
@@ -1383,10 +1402,14 @@ car.updateMatrixWorld(true);
 document.querySelector('#loading-copy').textContent='در حال بارگذاری همه ماشین‌ها و نقشه…';
 setLoadingStatus('در حال بررسی نهایی نقشه و چهار ماشین…');
 const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promise));
- // Apply the premium PBR finish after GLB materials and model-specific overrides are ready.
- for(const modelRoot of [purpleModel,camaroModel,blueCustomModel,peugeot206Model])applyPremiumCarMaterials(modelRoot);
- // Keep city surfaces physically based while retaining their authored textures.
- city.traverse(object=>{if(object.isMesh){object.receiveShadow=true;object.castShadow=/tree|pole|lamp|sign|building/i.test(String(object.name||''));}});
+ // Apply premium materials independently: one malformed vehicle must not block the others.
+ for(const [vehicleName,modelRoot] of [['Purple',purpleModel],['GT Race',camaroModel],['Blue Custom',blueCustomModel],['Peugeot 206',peugeot206Model]]){
+  try{applyPremiumCarMaterials(modelRoot);}
+  catch(vehicleMaterialError){console.error(vehicleName+' premium-material pass skipped',vehicleMaterialError,vehicleMaterialError?.stack);}
+ }
+ // City material processing is isolated from vehicle loading as well.
+ try{city.traverse(object=>{if(object?.isMesh){object.receiveShadow=true;object.castShadow=/tree|pole|lamp|sign|building/i.test(String(object.name||''));}});}
+ catch(cityMaterialError){console.error('City post-processing skipped',cityMaterialError,cityMaterialError?.stack);}
 
 const failedAssets=assetResults.map((result,index)=>result.status==='rejected'?amirAssetTasks[index].url:null).filter(Boolean);
 if(failedAssets.length){
