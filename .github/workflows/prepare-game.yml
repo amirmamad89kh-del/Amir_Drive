@@ -1,0 +1,59 @@
+name: Prepare AMIR DRIVE 3D web files
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prepare-game.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Extract web game assets from APK
+        run: |
+          python3 - <<'PY'
+          import zipfile, pathlib, shutil
+          apk = pathlib.Path("AMIR-DRIVE-3D-v1.4-1.apk")
+          if not apk.is_file():
+              raise SystemExit("APK not found in repository root")
+          names = [
+              "index.html",
+              "three-bundle.js",
+              "3d-city-downtown-9-high.glb",
+              "drag-car.glb",
+              "gt-race-car.glb",
+              "1990s-tuner-coupe.glb",
+              "peugeot-206.glb",
+          ]
+          with zipfile.ZipFile(apk) as z:
+              for name in names:
+                  source = "assets/" + name
+                  if source not in z.namelist():
+                      raise SystemExit("Missing APK asset: " + source)
+                  pathlib.Path(name).write_bytes(z.read(source))
+          print("Extracted all 7 required game files.")
+          PY
+      - name: Validate extracted files
+        run: |
+          test -s index.html
+          test -s three-bundle.js
+          for f in 3d-city-downtown-9-high.glb drag-car.glb gt-race-car.glb 1990s-tuner-coupe.glb peugeot-206.glb; do test -s "$f"; done
+          node --check three-bundle.js
+      - name: Commit web game files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html three-bundle.js 3d-city-downtown-9-high.glb drag-car.glb gt-race-car.glb 1990s-tuner-coupe.glb peugeot-206.glb
+          if ! git diff --cached --quiet; then
+            git commit -m "Add AMIR DRIVE 3D web game files"
+            git push
+          else
+            echo "No file changes needed."
+          fi
