@@ -182,7 +182,7 @@ GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
  const label=assetLabel(url);
  setLoadingStatus('در حال دریافت '+label+'…');
  let settled=false;
- const assetTimeout=setTimeout(()=>finish(false,new Error('Timeout: '+String(url))),30000);
+ const assetTimeout=setTimeout(()=>finish(false,new Error('Timeout: '+String(url))),String(url).includes('3d-city-downtown')?120000:60000);
  const finish=(ok,value)=>{
   if(settled)return;settled=true;clearTimeout(assetTimeout);
   if(ok){
@@ -342,7 +342,7 @@ new GLTFLoader().load(cityMapUrl,gltf=>{
  const cityMap=gltf.scene;
  cityMap.name='ACTIVE_DOWNTOWN_CITY_MAP';
  cityMap.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(cityMap);
+ let bounds;try{bounds=new THREE.Box3().setFromObject(cityMap);}catch(error){console.error('City map bounds calculation failed',error);throw error;}
  const dims=bounds.getSize(new THREE.Vector3());
  const center=bounds.getCenter(new THREE.Vector3());
  const horizontal=Math.max(dims.x,dims.z);
@@ -366,8 +366,7 @@ new GLTFLoader().load(cityMapUrl,gltf=>{
  let roadSurfaceY=null;
  cityMap.traverse(obj=>{
   if(obj.isMesh&&/(road|street|asphalt|pavement|sidewalk|driveway)/i.test(obj.name)){
-   const roadBounds=new THREE.Box3().setFromObject(obj);
-   if(Number.isFinite(roadBounds.min.y))roadSurfaceY=roadSurfaceY===null?roadBounds.min.y:Math.min(roadSurfaceY,roadBounds.min.y);
+   try{const roadBounds=new THREE.Box3().setFromObject(obj);if(Number.isFinite(roadBounds.min.y))roadSurfaceY=roadSurfaceY===null?roadBounds.min.y:Math.min(roadSurfaceY,roadBounds.min.y);}catch(error){console.warn('Skipping invalid road bounds',obj.name,error);}
   }
  });
  cityMap.position.y=roadSurfaceY===null?-scaledBounds.min.y:-roadSurfaceY;
@@ -378,9 +377,7 @@ const trafficPattern=/^(car|vehicle|traffic.?car|automobile|sedan|hatchback|taxi
 const trafficNodes=[];
 cityMap.traverse(obj=>{
  if(obj===cityMap||!trafficPattern.test((obj.name||'').trim()))return;
- const box=new THREE.Box3().setFromObject(obj);
- if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;
- const size=box.getSize(new THREE.Vector3());
+ let box,size;try{box=new THREE.Box3().setFromObject(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city traffic node',obj.name,error);return;}
  if(size.x>.35&&size.z>.35&&size.y>.35&&size.x<8&&size.z<12&&size.y<4.5)trafficNodes.push(obj);
 });
 for(const node of trafficNodes){if(node.parent)node.parent.remove(node);}
@@ -426,9 +423,7 @@ cityMap.traverse(obj=>{
  if(!obj.isMesh||!obj.geometry)return;
  const name=(obj.name||'').toLowerCase();
  if(/road|street|asphalt|pavement|sidewalk|driveway|terrain|ground|grass|lane|marking|line|curb|tree|leaf|lamp|light|sign|pole/i.test(name))return;
- const box=new THREE.Box3().setFromObject(obj);
- if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;
- const size=box.getSize(new THREE.Vector3());
+ let box,size;try{box=new THREE.Box3().setFromObject(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
  if(size.y<1.0||size.x<.25||size.z<.25||size.x>45||size.z>45)return;
  cityCollisionMeshes.push(obj);
 });
