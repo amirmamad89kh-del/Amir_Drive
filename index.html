@@ -168,6 +168,33 @@ const runtime = window.__AMIR_THREE__;
 if (!runtime || !runtime.THREE || !runtime.GLTFLoader) { const message = 'خطا: موتور سه‌بعدی داخل APK بارگذاری نشد (three-bundle.js).'; const status = document.querySelector('#loading-status'); const percent = document.querySelector('#loading-percent'); if (status) status.textContent = message; if (percent) percent.textContent = 'خطای موتور'; throw new Error(message); }
 const THREE = runtime.THREE;
 const GLTFLoader = runtime.GLTFLoader;
+ // Defensive world-bounds calculation for imported GLB meshes. Some mobile
+ // drivers/models expose incomplete geometry bounds; skip invalid meshes
+ // instead of letting a missing vector stop the entire loading sequence.
+ function safeObjectBounds(root){
+  const result=new THREE.Box3();
+  if(!root)return result;
+  try{root.updateWorldMatrix(true,true);}catch(error){console.warn('Could not update model matrices',error);}
+  const point=new THREE.Vector3();
+  root.traverse(object=>{
+   const geometry=object.geometry;
+   if(!object.isMesh||!geometry)return;
+   try{
+    if(!geometry.boundingBox&&typeof geometry.computeBoundingBox==='function')geometry.computeBoundingBox();
+    const local=geometry.boundingBox;
+    if(!local||!local.min||!local.max)return;
+    const values=[local.min.x,local.min.y,local.min.z,local.max.x,local.max.y,local.max.z];
+    if(!values.every(Number.isFinite))return;
+    for(let mask=0;mask<8;mask++){
+     point.set(mask&1?local.max.x:local.min.x,mask&2?local.max.y:local.min.y,mask&4?local.max.z:local.min.z);
+     point.applyMatrix4(object.matrixWorld);
+     if(Number.isFinite(point.x)&&Number.isFinite(point.y)&&Number.isFinite(point.z))result.expandByPoint(point);
+    }
+   }catch(error){console.warn('Skipping invalid mesh bounds',object.name||'(unnamed mesh)',error);}
+  });
+  return result;
+ }
+
 const loadingStatus = document.querySelector('#loading-status');
 function setLoadingStatus(message) { if (loadingStatus) loadingStatus.textContent = message; }
 // Track every GLB request so the loading screen cannot finish before all assets are ready.
@@ -352,7 +379,7 @@ new GLTFLoader().load(cityMapUrl,gltf=>{
  const cityMap=gltf.scene;
  cityMap.name='ACTIVE_DOWNTOWN_CITY_MAP';
  cityMap.updateMatrixWorld(true);
- let bounds;try{bounds=new THREE.Box3().setFromObject(cityMap);}catch(error){console.error('City map bounds calculation failed',error);throw error;}
+ let bounds;try{bounds=safeObjectBounds(cityMap);}catch(error){console.error('City map bounds calculation failed',error);throw error;}
  const dims=bounds.getSize(new THREE.Vector3());
  const center=bounds.getCenter(new THREE.Vector3());
  const horizontal=Math.max(dims.x,dims.z);
@@ -368,7 +395,7 @@ new GLTFLoader().load(cityMapUrl,gltf=>{
  // local bounds can leave the road floating above or below the vehicle.
  cityMap.position.set(0,0,0);
  cityMap.updateMatrixWorld(true);
- const scaledBounds=new THREE.Box3().setFromObject(cityMap);
+ const scaledBounds=safeObjectBounds(cityMap);
  const scaledCenter=scaledBounds.getCenter(new THREE.Vector3());
  // Align using the actual Road mesh, not decorative objects in the full city bounds.
  cityMap.position.set(-scaledCenter.x,0,-scaledCenter.z);
@@ -376,7 +403,7 @@ new GLTFLoader().load(cityMapUrl,gltf=>{
  let roadSurfaceY=null;
  cityMap.traverse(obj=>{
   if(obj.isMesh&&/(road|street|asphalt|pavement|sidewalk|driveway)/i.test(obj.name)){
-   try{const roadBounds=new THREE.Box3().setFromObject(obj);if(Number.isFinite(roadBounds.min.y))roadSurfaceY=roadSurfaceY===null?roadBounds.min.y:Math.min(roadSurfaceY,roadBounds.min.y);}catch(error){console.warn('Skipping invalid road bounds',obj.name,error);}
+   try{const roadBounds=safeObjectBounds(obj);if(Number.isFinite(roadBounds.min.y))roadSurfaceY=roadSurfaceY===null?roadBounds.min.y:Math.min(roadSurfaceY,roadBounds.min.y);}catch(error){console.warn('Skipping invalid road bounds',obj.name,error);}
   }
  });
  cityMap.position.y=roadSurfaceY===null?-scaledBounds.min.y:-roadSurfaceY;
@@ -387,7 +414,7 @@ const trafficPattern=/^(car|vehicle|traffic.?car|automobile|sedan|hatchback|taxi
 const trafficNodes=[];
 cityMap.traverse(obj=>{
  if(obj===cityMap||!trafficPattern.test((obj.name||'').trim()))return;
- let box,size;try{box=new THREE.Box3().setFromObject(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city traffic node',obj.name,error);return;}
+ let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city traffic node',obj.name,error);return;}
  if(size.x>.35&&size.z>.35&&size.y>.35&&size.x<8&&size.z<12&&size.y<4.5)trafficNodes.push(obj);
 });
 for(const node of trafficNodes){if(node.parent)node.parent.remove(node);}
@@ -433,7 +460,7 @@ cityMap.traverse(obj=>{
  if(!obj.isMesh||!obj.geometry)return;
  const name=(obj.name||'').toLowerCase();
  if(/road|street|asphalt|pavement|sidewalk|driveway|terrain|ground|grass|lane|marking|line|curb|tree|leaf|lamp|light|sign|pole/i.test(name))return;
- let box,size;try{box=new THREE.Box3().setFromObject(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
+ let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
  if(size.y<1.0||size.x<.25||size.z<.25||size.x>45||size.z>45)return;
  cityCollisionMeshes.push(obj);
 });
@@ -614,7 +641,7 @@ new GLTFLoader().load(purpleModelUrl,gltf=>{
  try{
   const model=gltf.scene;
   model.updateMatrixWorld(true);
-  let bounds=new THREE.Box3().setFromObject(model);
+  let bounds=safeObjectBounds(model);
   const size=bounds.getSize(new THREE.Vector3());
   if(size.x>size.z)model.rotation.y=Math.PI/2;
   model.updateMatrixWorld(true);
@@ -709,9 +736,9 @@ function setupUniversalSteeringWheels(model,kind){
   if(!obj.isMesh)return;
   const label=String(obj.name||'').toLowerCase();
   if(!/(wheel|tire|tyre|rim|hub|چرخ|لاستیک|رینگ)/.test(label))return;
-  const b=new THREE.Box3().setFromObject(obj),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());
+  const b=safeObjectBounds(obj),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());
   const sorted=[size.x,size.y,size.z].sort((a,b)=>a-b);
-  if(sorted[0]>.42*sorted[2]||Math.abs(center.x)<.22*new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).x)return;
+  if(sorted[0]>.42*sorted[2]||Math.abs(center.x)<.22*safeObjectBounds(model).getSize(new THREE.Vector3()).x)return;
   if(center.y<.08||center.y>2.2)return;
   candidates.push({obj,center});
  });
@@ -743,14 +770,14 @@ function configureCarGlassAndInterior(model,kind,dims){
   target:[interiorX,Math.max(.72,dims.y*cameraSetup.lookY),dims.z*cameraSetup.lookZ]
  };
  const glassName=/glass|window|windshield|windscreen|rear.?screen|side.?screen|glazing|شیشه|vitre|fenster/i;
- const minY=new THREE.Box3().setFromObject(model).min.y;
+ const minY=safeObjectBounds(model).min.y;
  const height=Math.max(.001,dims.y);
  model.traverse(obj=>{
   if(!obj.isMesh)return;
   obj.frustumCulled=false;
   const objectName=String(obj.name||'');
   let parentNames='';for(let p=obj.parent;p;p=p.parent)parentNames+=' '+String(p.name||'');
-  const box=new THREE.Box3().setFromObject(obj);
+  const box=safeObjectBounds(obj);
   const size=box.getSize(new THREE.Vector3());
   const center=box.getCenter(new THREE.Vector3());
   const spans=[size.x,size.y,size.z].sort((a,b)=>b-a);
@@ -807,7 +834,7 @@ const gtrModelUrl='./gt-race-car.glb';
 new GLTFLoader().load(gtrModelUrl,gltf=>{
  const gtr=gltf.scene;
  gtr.updateMatrixWorld(true);
- let bounds=new THREE.Box3().setFromObject(gtr);
+ let bounds=safeObjectBounds(gtr);
  const size=bounds.getSize(new THREE.Vector3());
  if(size.x>size.z)gtr.rotation.y=Math.PI/2;
  gtr.updateMatrixWorld(true);
@@ -854,15 +881,15 @@ const blueCustomUrl='./1990s-tuner-coupe.glb';
 new GLTFLoader().load(blueCustomUrl,gltf=>{
  const model=gltf.scene;
  model.updateMatrixWorld(true);
- let bounds=new THREE.Box3().setFromObject(model);
+ let bounds=safeObjectBounds(model);
  const size=bounds.getSize(new THREE.Vector3());
  if(size.x>size.z)model.rotation.y=Math.PI/2;
  model.updateMatrixWorld(true);
- bounds=new THREE.Box3().setFromObject(model);
+ bounds=safeObjectBounds(model);
  const dims=bounds.getSize(new THREE.Vector3());
  model.scale.setScalar(5.15/Math.max(dims.x,dims.z));
  model.updateMatrixWorld(true);
- bounds=new THREE.Box3().setFromObject(model);
+ bounds=safeObjectBounds(model);
  model.position.y-=bounds.min.y;
  model.position.x-=(bounds.min.x+bounds.max.x)/2;
  model.position.z-=(bounds.min.z+bounds.max.z)/2;
@@ -896,13 +923,13 @@ const peugeot206Url='./peugeot-206.glb';
 new GLTFLoader().load(peugeot206Url,gltf=>{
  try{
  const model=gltf.scene;model.updateMatrixWorld(true);
- let bounds=new THREE.Box3().setFromObject(model);const size=bounds.getSize(new THREE.Vector3());
+ let bounds=safeObjectBounds(model);const size=bounds.getSize(new THREE.Vector3());
  if(size.x>size.z)model.rotation.y=Math.PI/2;
- model.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(model);const dims=bounds.getSize(new THREE.Vector3());
- model.scale.setScalar(4.65/Math.max(dims.x,dims.z));model.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(model);
+ model.updateMatrixWorld(true);bounds=safeObjectBounds(model);const dims=bounds.getSize(new THREE.Vector3());
+ model.scale.setScalar(4.65/Math.max(dims.x,dims.z));model.updateMatrixWorld(true);bounds=safeObjectBounds(model);
  model.position.y-=bounds.min.y;model.position.x-=(bounds.min.x+bounds.max.x)/2;model.position.z-=(bounds.min.z+bounds.max.z)/2;
  model.updateMatrixWorld(true);
- const finalBounds=new THREE.Box3().setFromObject(model),finalDims=finalBounds.getSize(new THREE.Vector3());
+ const finalBounds=safeObjectBounds(model),finalDims=finalBounds.getSize(new THREE.Vector3());
  const minY=finalBounds.min.y,minZ=finalBounds.min.z;
  // 4x polygon-density pass: split every source triangle into four
  // using edge midpoints. Preserve each mesh's attributes and material groups.
@@ -958,7 +985,7 @@ new GLTFLoader().load(peugeot206Url,gltf=>{
   // multiplies memory and CPU cost without adding real surface detail.
   subdivisionStats.skipped++;
   const objectName=String(obj.name||'').toLowerCase();
-  const box=new THREE.Box3().setFromObject(obj),sz=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+  const box=safeObjectBounds(obj),sz=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
   const mats=Array.isArray(obj.material)?obj.material:[obj.material];
   const names=mats.map(m=>m?.name||'').join(' ').toLowerCase();
   const label=objectName+' '+names;
@@ -1069,14 +1096,14 @@ new GLTFLoader().load(peugeot206Url,gltf=>{
    if(wheelNames.has(String(obj.name||'')))wheelAssemblies.push(obj);
   });
   for(const wheelAssembly of wheelAssemblies){
-   const wheelBox=new THREE.Box3().setFromObject(wheelAssembly);
+   const wheelBox=safeObjectBounds(wheelAssembly);
    const wheelCenter=wheelBox.getCenter(new THREE.Vector3());
    const wheelSize=wheelBox.getSize(new THREE.Vector3());
    const wheelDiameter=Math.max(wheelSize.x,wheelSize.y,wheelSize.z);
    const wheelMeshes=[];
    wheelAssembly.traverse(obj=>{
     if(!obj.isMesh)return;
-    const meshBox=new THREE.Box3().setFromObject(obj);
+    const meshBox=safeObjectBounds(obj);
     const meshSize=meshBox.getSize(new THREE.Vector3());
     const meshCenter=meshBox.getCenter(new THREE.Vector3());
     const largest=Math.max(meshSize.x,meshSize.y,meshSize.z);
