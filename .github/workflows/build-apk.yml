@@ -1,8 +1,13 @@
-name: Build Amir AI APK
+name: Build AMIR DRIVE 3D APK
 
 on:
   push:
-    branches: [ main, feat/activation-admin-panel ]
+    branches: [main]
+    paths:
+      - ".github/workflows/build-apk.yml"
+      - "index.html"
+      - "three-bundle.js"
+      - "*.glb"
   workflow_dispatch:
 
 permissions:
@@ -16,102 +21,121 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
-      - name: Prepare Android project
+          gradle-version: "8.9"
+      - name: Create Android WebView project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE=$(find . -maxdepth 2 -iname 'AI_Amir_Project.zip' | head -n 1)
-          test -n "$ZIP_FILE"
-          mkdir -p source
-          unzip -o "$ZIP_FILE" -d source
-          PROJECT_DIR=$(find source -name settings.gradle.kts -printf '%h\n' | head -n 1)
-          test -n "$PROJECT_DIR"
-          APP_DIR="$PROJECT_DIR/app/src/main"
-          PKG_DIR="$APP_DIR/java/com/example/a13assistant"
-          mkdir -p "$PKG_DIR" "$APP_DIR/res/xml" "$PROJECT_DIR/app/src/main/cpp"
-          cp AI_Amir_Project/app/src/main/cpp/CMakeLists.txt "$PROJECT_DIR/app/src/main/cpp/CMakeLists.txt"
-          cp AI_Amir_Project/app/src/main/cpp/amir_llama.cpp "$PROJECT_DIR/app/src/main/cpp/amir_llama.cpp"
-          cp AI_Amir_Project_MainActivity_v1_1.kt "$PKG_DIR/MainActivity.kt"
-          cp AmirAiEngine.kt "$PKG_DIR/AmirAiEngine.kt"
-          cp GeminiGateway.kt "$PKG_DIR/GeminiGateway.kt"
-          cp AmirVoiceInteractionService.kt "$PKG_DIR/AmirVoiceInteractionService.kt"
-          cp AmirVoiceInteractionSessionService.kt "$PKG_DIR/AmirVoiceInteractionSessionService.kt"
-          cp AmirVoiceInteractionSession.kt "$PKG_DIR/AmirVoiceInteractionSession.kt"
-          cp PROJECT_REQUIREMENTS.md "$PROJECT_DIR/PROJECT_REQUIREMENTS.md"
-          mkdir -p "$APP_DIR/assets"
-          curl -L --fail --retry 3 --retry-delay 2 "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf" -o "$APP_DIR/assets/amir-qwen2.5-3b-q4km.gguf"
-          MODEL_SIZE=$(stat -c%s "$APP_DIR/assets/amir-qwen2.5-3b-q4km.gguf")
-          test "$MODEL_SIZE" -gt 1900000000
-          echo "Bundled GGUF model size: $MODEL_SIZE bytes"
-          cat > "$APP_DIR/res/xml/amir_voice_interaction.xml" <<'XML'
-          <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
-              android:sessionService="com.example.a13assistant.AmirVoiceInteractionSessionService"
-              android:supportsAssist="true"
-              />
-          XML
-          export MANIFEST_PATH="$APP_DIR/AndroidManifest.xml"
-          python3 <<'PY'
-          import os, xml.etree.ElementTree as ET
-          path=os.environ["MANIFEST_PATH"]
-          android="http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", android)
-          tree=ET.parse(path); root=tree.getroot()
-          for name in ["android.permission.INTERNET","android.permission.RECORD_AUDIO","android.permission.CAMERA","android.permission.READ_SMS","android.permission.BLUETOOTH_CONNECT"]:
-              if not any(x.get("{%s}name"%android)==name for x in root.findall("uses-permission")):
-                  ET.SubElement(root,"uses-permission",{"{%s}name"%android:name})
-          app=root.find("application")
-          if app is None: raise SystemExit("Manifest has no application element")
-          app.set("{%s}label"%android,"Amir AI")
-          for cls,action,main in [
-              ("AmirVoiceInteractionService","android.service.voice.VoiceInteractionService",True),
-              ("AmirVoiceInteractionSessionService","android.service.voice.VoiceInteractionSessionService",False)]:
-              if not any(x.get("{%s}name"%android)==".%s"%cls for x in app.findall("service")):
-                  s=ET.SubElement(app,"service",{"{%s}name"%android:".%s"%cls,
-                      "{%s}permission"%android:"android.permission.BIND_VOICE_INTERACTION",
-                      "{%s}exported"%android:"true"})
-                  f=ET.SubElement(s,"intent-filter")
-                  ET.SubElement(f,"action",{"{%s}name"%android:action})
-                  if main:
-                      ET.SubElement(s,"meta-data",{"{%s}name"%android:"android.voice_interaction",
-                          "{%s}resource"%android:"@xml/amir_voice_interaction"})
-          tree.write(path,encoding="utf-8",xml_declaration=True)
-          PY
-          sed -i 's/versionCode = [0-9][0-9]*/versionCode = 6/; s/versionName = "[^"]*"/versionName = "2.3"/' "$PROJECT_DIR/app/build.gradle.kts"
-          # GGUF is already compressed; do not make Gradle load the multi-GB model to recompress it.
-          printf '\nandroid { androidResources { noCompress += "gguf" } }\n' >> "$PROJECT_DIR/app/build.gradle.kts"
-          (cd source && zip -qr ../Amir_AI_source.zip .)
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-      - name: Build local Amir AI inference engine
-        shell: bash
+          mkdir -p app/src/main/java/com/amir/drive app/src/main/assets
+          cp index.html three-bundle.js *.glb app/src/main/assets/
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "AmirDrive"
+          include(":app")
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.amir.drive'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.amir.drive'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 2
+                  versionName '2.0'
+              }
+          }
+          dependencies {
+              implementation 'androidx.webkit:webkit:1.12.1'
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="AMIR DRIVE 3D" android:usesCleartextTraffic="false" android:hardwareAccelerated="true">
+                  <activity android:name=".MainActivity" android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/amir/drive/MainActivity.java <<'EOF'
+          package com.amir.drive;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.webkit.WebViewAssetLoader;
+          public class MainActivity extends Activity {
+              private WebView web;
+              @Override public void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  getWindow().getDecorView().setSystemUiVisibility(
+                      View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+                      View.SYSTEM_UI_FLAG_FULLSCREEN |
+                      View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                      View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+                      View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                      View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                  web = new WebView(this);
+                  web.setBackgroundColor(0xFF000000);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+                  web.getSettings().setAllowFileAccess(false);
+                  web.getSettings().setAllowContentAccess(false);
+                  web.setWebChromeClient(new WebChromeClient());
+                  final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                      .build();
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                          return loader.shouldInterceptRequest(request.getUrl());
+                      }
+                  });
+                  setContentView(web);
+                  web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+              }
+              @Override public void onBackPressed() {
+                  if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+              }
+              @Override protected void onDestroy() {
+                  if (web != null) { web.destroy(); web = null; }
+                  super.onDestroy();
+              }
+          }
+          EOF
+      - name: Validate bundled game assets
         run: |
-          set -euo pipefail
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"; fi
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "ndk;27.2.12479018" "cmake;3.22.1"
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$RUNNER_TEMP/llama.cpp"
-          # Package both 64-bit and 32-bit ARM native libraries for broader Android compatibility.
-          for ABI in arm64-v8a armeabi-v7a; do
-            cmake -S "$PROJECT_DIR/app/src/main/cpp" -B "build-android-$ABI" -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-26 -DLLAMA_CPP_DIR="$RUNNER_TEMP/llama.cpp" -DGGML_LLAMAFILE=OFF -DCMAKE_BUILD_TYPE=Release
-            cmake --build "build-android-$ABI" --config Release --parallel 2
-            test -f "$PROJECT_DIR/app/src/main/jniLibs/$ABI/libamir_llama.so"
-          done
-      - name: Build debug APK
-        env:
-          GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1g"
-        run: gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
+          test -s app/src/main/assets/index.html
+          test -s app/src/main/assets/three-bundle.js
+          for f in *.glb; do test -s "app/src/main/assets/$f"; done
+          node --check app/src/main/assets/three-bundle.js
+      - name: Build AMIR DRIVE 3D APK
+        run: gradle --no-daemon assembleDebug
+      - name: Verify APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "APK_SIZE=$(stat -c%s "$APK") bytes"
       - uses: actions/upload-artifact@v4
         with:
-          name: Amir-AI-debug-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Amir-AI-source-ZIP
-          path: Amir_AI_source.zip
+          name: AMIR-DRIVE-3D-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
