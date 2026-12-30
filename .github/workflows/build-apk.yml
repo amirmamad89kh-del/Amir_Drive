@@ -30,6 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/src/main/java/com/amir/drive app/src/main/assets
+          printf 'android.useAndroidX=true\nandroid.enableJetifier=true\n' > gradle.properties
           cp index.html three-bundle.js *.glb app/src/main/assets/
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
