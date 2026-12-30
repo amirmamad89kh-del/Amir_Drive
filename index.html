@@ -362,11 +362,12 @@ const cityCollisionMeshes=[];
 const cityRaycaster=new THREE.Raycaster();
 const garageGroup=new THREE.Group();scene.add(garageGroup);
 const garageFloorGeometry=new THREE.PlaneGeometry(90,90);
-const garageReflectionTarget=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true});
+const garageReflectionTarget=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,generateMipmaps:true});
+garageReflectionTarget.texture.generateMipmaps=true;garageReflectionTarget.texture.minFilter=THREE.LinearMipmapLinearFilter;
 const garageFloorMaterial=new THREE.ShaderMaterial({
- uniforms:{tReflection:{value:garageReflectionTarget.texture},baseColor:{value:new THREE.Color(0x171d25)},reflectivity:{value:.72}},
+ uniforms:{tReflection:{value:garageReflectionTarget.texture},baseColor:{value:new THREE.Color(0x171d25)},reflectivity:{value:.24}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
- fragmentShader:`uniform sampler2D tReflection;uniform vec3 baseColor;uniform float reflectivity;varying vec2 vUv;void main(){vec3 reflected=texture2D(tReflection,vec2(vUv.x,1.0-vUv.y)).rgb;float edge=pow(1.0-abs(vUv.y-.5)*2.0,2.0);gl_FragColor=vec4(mix(baseColor,reflected,reflectivity*(.55+.45*edge)),1.0);}`
+ fragmentShader:`uniform sampler2D tReflection;uniform vec3 baseColor;uniform float reflectivity;varying vec2 vUv;void main(){vec2 uv=vec2(vUv.x,1.0-vUv.y);vec3 reflected=texture2D(tReflection,uv).rgb;float edge=pow(1.0-abs(vUv.y-.5)*2.0,1.35);float horizonFade=smoothstep(.02,.32,edge);float amount=reflectivity*(.18+.42*edge)*horizonFade;reflected=mix(reflected,baseColor,.22);gl_FragColor=vec4(mix(baseColor,reflected,amount),1.0);}`
 });
 const garageFloor=new THREE.Mesh(garageFloorGeometry,garageFloorMaterial);garageFloor.rotation.x=-Math.PI/2;garageFloor.position.y=-.105;garageFloor.receiveShadow=true;garageGroup.add(garageFloor);
 let garageReflectionBusy=false;
