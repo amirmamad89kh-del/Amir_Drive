@@ -301,7 +301,7 @@ carStudioEnvironment.needsUpdate=true;scene.environment=carStudioEnvironment;
 const mat=(color,roughness=.86,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 function applyPremiumCarMaterials(root){
  if(!root)return;
- const fineNoise=noiseTexture(1024,true,'micro');
+ const fineNoise=noiseTexture(2048,true,'micro');
  root.traverse(object=>{
   if(!object.isMesh||!object.material)return;
   const applyOne=material=>{
@@ -449,7 +449,7 @@ cityMap.traverse(obj=>{
 for(const node of trafficNodes){if(node.parent)node.parent.remove(node);}
 console.info('Individually named city traffic nodes removed',trafficNodes.length);
 // Parent-group traffic deletion removed: preserve the complete city scene.
-const cityProceduralNoise=noiseTexture(512,true);
+const cityProceduralNoise=noiseTexture(2048,true,'micro');
  cityMap.traverse(obj=>{
   if(obj.isMesh){
    obj.castShadow=true;obj.receiveShadow=true;obj.frustumCulled=true;
