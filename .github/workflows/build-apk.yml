@@ -28,6 +28,7 @@ jobs:
           mkdir -p app/src/main/java/com/amir/drive app/src/main/assets app/src/main/res/drawable-nodpi
           printf 'android.useAndroidX=true\nandroid.enableJetifier=true\n' > gradle.properties
           cp index.html three-bundle.js *.glb app/src/main/assets/
+          cp -a garage app/src/main/assets/garage
           cp file_00000000e4f8920a894ab84d7773f5c2.png app/src/main/res/drawable-nodpi/app_icon.png
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -124,6 +125,9 @@ jobs:
           test -s app/src/main/assets/index.html
           test -s app/src/main/assets/three-bundle.js
           for f in *.glb; do test -s "app/src/main/assets/$f"; done
+          test -s app/src/main/assets/garage/car.gltf
+          test -s app/src/main/assets/garage/car.bin
+          for f in app/src/main/assets/garage/*; do test -s "$f"; done
           node --check app/src/main/assets/three-bundle.js
       - name: Build AMIR DRIVE 3D APK
         run: gradle --no-daemon assembleDebug
