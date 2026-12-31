@@ -219,6 +219,7 @@ const amirAssetTasks=[];
 let amirAssetsCompleted=0;
 function assetLabel(url){
  const value=String(url);
+ if(value.includes('garage/car.gltf'))return 'گاراژ جدید';
  if(value.includes('3d-city'))return 'نقشه شهر';
  if(value.includes('mint.gg'))return 'ماشین بنفش درگ';
  if(value.includes('gt-race'))return 'ماشین GT Race';
@@ -406,6 +407,20 @@ garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
 const garageWallMat=new THREE.MeshStandardMaterial({color:0x171c23,roughness:.88});function garageWall(w,h,d,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),garageWallMat);m.position.set(x,y,z);garageGroup.add(m)}garageWall(90,16,1,0,8,-17);garageWall(1,16,36,-22,8,0);garageWall(1,16,36,22,8,0);
 const garageCeiling=new THREE.Mesh(new THREE.PlaneGeometry(44,36),new THREE.MeshStandardMaterial({color:0x252a31,roughness:.9}));garageCeiling.rotation.x=Math.PI/2;garageCeiling.position.y=15;garageGroup.add(garageCeiling);
 const garageLightMat=new THREE.MeshBasicMaterial({color:0xd9edff});for(const x of [-12,-4,4,12]){const strip=new THREE.Mesh(new THREE.BoxGeometry(.32,.08,10),garageLightMat);strip.position.set(x,14.88,-1);garageGroup.add(strip);const light=new THREE.PointLight(0xc9e5ff,85,32,2);light.position.set(x,13.8,0);garageGroup.add(light)}for(const x of [-19,19]){const pillar=new THREE.Mesh(new THREE.BoxGeometry(.35,13,.35),new THREE.MeshStandardMaterial({color:0x555d66,metalness:.55,roughness:.38}));pillar.position.set(x,6.5,-8);garageGroup.add(pillar)}const garageLineMat=new THREE.MeshBasicMaterial({color:0xb12b5d});for(const x of [-5.5,5.5]){const line=new THREE.Mesh(new THREE.BoxGeometry(.09,.025,23),garageLineMat);line.position.set(x,-.095,-1);garageGroup.add(line)}
+// Replace the procedural garage with the supplied detailed single-bay garage model.
+new GLTFLoader().load('./garage/car.gltf',gltf=>{
+ const uploadedGarage=gltf.scene;
+ uploadedGarage.name='AMIR_UPLOADED_GARAGE';
+ uploadedGarage.scale.setScalar(1.65);
+ uploadedGarage.position.set(0,0,0);
+ uploadedGarage.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}});
+ uploadedGarage.updateMatrixWorld(true);
+ try{const garageBounds=safeObjectBounds(uploadedGarage);console.info('Uploaded garage model ready',garageBounds.getSize(new THREE.Vector3()));}
+ catch(boundsError){console.warn('Uploaded garage bounds check skipped',boundsError);}
+ for(const oldPart of garageGroup.children)oldPart.visible=false;
+ garageGroup.add(uploadedGarage);
+ console.info('AMIR DRIVE: supplied garage model activated');
+},undefined,error=>{console.error('Supplied garage model failed to load; keeping the original garage fallback.',error);setLoadingStatus('بارگذاری گاراژ جدید ناموفق بود؛ گاراژ قبلی حفظ شد.');});
 // Load the uploaded downtown environment as the active driving map.
 const cityMapUrl='./3d-city-downtown-9-high.glb';
 let cityMapReady=false,cityMap=null;
@@ -1610,7 +1625,7 @@ const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promis
 
 const failedAssets=assetResults.map((result,index)=>result.status==='rejected'?amirAssetTasks[index].url:null).filter(Boolean);
 if(failedAssets.length){
- const names=failedAssets.map(url=>url.includes('3d-city')?'نقشه شهر':url.includes('mint.gg')?'ماشین بنفش':url.includes('gt-race')?'ماشین GT':url.includes('1990s-tuner')?'ماشین آبی':'پژو ۲۰۶');
+ const names=failedAssets.map(url=>url.includes('garage/car.gltf')?'گاراژ جدید':url.includes('3d-city')?'نقشه شهر':url.includes('mint.gg')?'ماشین بنفش':url.includes('gt-race')?'ماشین GT':url.includes('1990s-tuner')?'ماشین آبی':'پژو ۲۰۶');
  const message='بارگذاری بعضی فایل‌ها ناموفق بود: '+names.join('، ')+'. ماشین‌های آماده در گاراژ قابل استفاده‌اند.';
  setLoadingStatus(message);
  document.querySelector('#loading-copy').textContent=message;
