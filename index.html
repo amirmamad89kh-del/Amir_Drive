@@ -1094,7 +1094,7 @@ function configureCarGlassAndInterior(model,kind,dims){
  console.info('Car glass pass',{kind,matchedMeshes:model.children.length,glassRule:'named/thin/rear-hatch'});
 }
 // Start immediately with the built-in procedural car. Do not block startup on the large remote GLB.
-// Keep purpleModel as its own const group; selectCar controls the procedural fallback visibility.
+// The removed purple vehicle is no longer loaded or selectable.
 car.visible=true;
 const loadingFill=document.querySelector('#loading-fill'),loadingPercent=document.querySelector('#loading-percent');
 if(loadingFill)loadingFill.style.width='15%';
@@ -1576,8 +1576,6 @@ const mainMenu=document.querySelector('#mainmenu');window.__amirActivateGame=()=
  if(!started&&garageGroup.visible)car.rotation.x=kind==='peugeot206'?-0.12:0;
  // The low-detail built-in body is only a temporary fallback while the
  // original purple GLB is loading; never leave it visible over another car.
- proceduralCarParts.forEach(part=>part.visible=kind==='purple'&&!purpleReady);
- purpleModel.visible=kind==='purple'&&purpleReady;
  camaroModel.visible=kind==='camaro'&&gtrReady;
  peugeot206Model.visible=kind==='peugeot206'&&peugeot206Ready;
  const choices={camaro:'camaro-car',peugeot206:'peugeot206-car'};
