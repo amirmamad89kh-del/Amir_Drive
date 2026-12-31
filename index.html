@@ -20,6 +20,7 @@ button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filt
 .pedal svg{width:42%;height:42%}
 #gas{background:#176d52c9;border-color:#76d6b3aa}#brake{background:#9e243ac9;border-color:#ff8b9aaa}
 #drift{position:absolute;top:68px;right:14px;left:auto;bottom:auto;transform:none;width:clamp(54px,9vh,76px);height:clamp(54px,9vh,76px);border-radius:50%;font-size:11px;background:#9b6a1fc9}
+#headlight-toggle{position:absolute;top:68px;left:14px;width:clamp(54px,9vh,76px);height:clamp(54px,9vh,76px);border-radius:50%;background:#101b2bd9;border:1px solid #d7e7ff88;color:#e9f3ff;z-index:8;pointer-events:auto}#headlight-toggle[data-mode="1"]{background:#244a70;border-color:#9bd5ff;box-shadow:0 0 16px #6dbaff66}#headlight-toggle[data-mode="2"]{background:#41618a;border-color:#d6efff;box-shadow:0 0 22px #a8d8ff99}
 #camera-settings{position:relative;display:inline-flex;align-items:center;gap:8px;margin-right:8px;z-index:18;border:1px solid #ffffff55;border-radius:10px;background:#182536;color:#fff;padding:7px 10px;font-size:11px;font-weight:800;pointer-events:auto;touch-action:manipulation}#camera-menu{display:none;position:absolute;top:calc(100% + 7px);right:0;min-width:118px;padding:6px;border:1px solid #ffffff44;border-radius:12px;background:#07101fee;z-index:30;pointer-events:auto}#camera-menu.open{display:flex;flex-direction:column;gap:5px}#camera-menu button{border-radius:8px;padding:9px;background:#182536;font-size:11px}
 #rpm-gauge{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(168px,25vw);height:82px;z-index:8;pointer-events:none;text-align:center;background:#07101d55;border:1px solid #ffffff20;border-radius:13px 13px 9px 9px;padding:1px 8px 4px;backdrop-filter:blur(4px)}
 #rpm-gauge svg{position:absolute;inset:0;width:100%;height:100%}
@@ -94,7 +95,7 @@ button:active{filter:brightness(1.35)}
    <button class="pedal" id="gas" aria-label="گاز"><svg viewBox="0 0 64 64" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 56V17M17 31l15-15 15 15"/><path d="M12 8h40"/></svg><span>گاز</span></button>
   </div>
  </div>
- <button id="drift">دریفت</button><button id="nitro" class="nitro-btn" aria-label="نیترو">N₂O</button>
+ <button id="drift">دریفت</button><button id="headlight-toggle" aria-label="چراغ خاموش" title="خاموش"><svg viewBox="0 0 64 64" width="34" height="34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18h12c12 0 19 7 19 14s-7 14-19 14H10z"/><path d="M48 19l7-5M49 29h9M48 39l7 5"/><path d="M44 20l6-3M45 29h9M44 38l6 3"/></svg></button><button id="nitro" class="nitro-btn" aria-label="نیترو">N₂O</button>
 </div>
 <div id="startscreen"><div class="startcard"><h1>AMIR <span>DRIVE 3D</span></h1><div class="loading-car" role="img" aria-label="نمای گرافیکی ماشین درگ بنفش آلبالویی"><div class="loading-art"><div class="roof"></div><div class="glass"></div><div class="body"></div><div class="wheel one"></div><div class="wheel two"></div><div class="lamp"></div></div></div><div class="loading-copy" id="loading-copy">در حال بارگذاری ماشین درگ بنفش…</div><div id="loading-status" role="status" aria-live="polite">در حال آماده‌سازی موتور بازی…</div><div class="loading-track"><span id="loading-fill"></span></div><div id="loading-percent">۰٪</div></div></div>
 <div id="mainmenu"><div class="menu-shade"></div><div class="menu-brand">AMIR <span>DRIVE 3D</span></div><div class="menu-subtitle">CITY • DRIVE • CUSTOMIZE</div><div class="menu-actions"><button class="menu-action primary" id="enter-city">ورود به شهر <span>▶</span></button><button class="menu-action" id="upgrade-car">تقویت ماشین <span>UPGRADE</span></button><button class="menu-action" id="choose-car">انتخاب ماشین <span>GARAGE</span></button></div><div id="car-picker"><div class="picker-head"><span>انتخاب ماشین</span><button class="picker-close" id="close-picker">بستن</button></div><div class="car-list"><button class="car-choice active" id="peugeot206-car"><strong>پژو ۲۰۶</strong><small>ماشین اصلی</small></button><button class="car-choice" id="camaro-car"><strong>GT Race Car</strong><small>ماشین GT</small></button><button class="car-choice" id="drag-car"><strong>Drag بنفش</strong><small>ماشین درگ</small></button></div></div><div id="upgrade-panel"><div class="upgrade-card"><div class="upgrade-head"><h2>تقویت ماشین</h2><button class="upgrade-close" id="close-upgrades">بستن</button></div><div class="upgrade-row"><label for="up-speed">سرعت نهایی</label><output id="out-speed">۰ / ۵</output><input id="up-speed" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-body">تقویت بدنه</label><output id="out-body">۰ / ۵</output><input id="up-body" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-gear">گیربکس</label><output id="out-gear">۰ / ۵</output><input id="up-gear" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-accel">شتاب</label><output id="out-accel">۰ / ۵</output><input id="up-accel" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-tires">لاستیک</label><output id="out-tires">۰ / ۵</output><input id="up-tires" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-nitro">فعال‌سازی نیترو</label><output id="out-nitro">خاموش</output><input id="up-nitro" type="range" min="0" max="1" value="1" step="1"></div><div class="upgrade-hint">سطح تقویت‌ها را تنظیم کن. با فعال‌کردن نیترو، دکمهٔ آن در بازی ظاهر می‌شود.</div></div></div><div class="menu-footer">YOUR CITY. YOUR RIDE.</div></div><div id="rotate">برای تجربه بهتر، گوشی را افقی بچرخان.</div>
@@ -279,7 +280,7 @@ setLoadingStatus('در حال راه‌اندازی موتور سه‌بعدی�
 document.querySelector('#loading-fill').style.width='5%';
 document.querySelector('#loading-percent').textContent='۵٪';
 const root=document.querySelector('#game'),scene=new THREE.Scene();
-scene.background=new THREE.Color(0x8b5360);scene.fog=new THREE.Fog(0x70505a,180,1450);
+scene.background=new THREE.Color(0x050914);scene.fog=new THREE.Fog(0x101a2b,95,1050);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
@@ -287,9 +288,9 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 let renderScale=isMobileGPU?1.35:1.8;
 let qualityFrames=0,qualitySampleStart=performance.now(),adaptiveQualityLevel=0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xf0a77c,0x30252b,.68));
-scene.add(new THREE.AmbientLight(0xffc09a,.14));
-const sun=new THREE.DirectionalLight(0xffa66f,2.35);sun.position.set(-55,17,48);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1536:2048,isMobileGPU?1536:2048);sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;sun.shadow.camera.near=1;sun.shadow.camera.far=190;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.012;sun.shadow.radius=5;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0x273b62,0x090d18,.24));
+scene.add(new THREE.AmbientLight(0x263653,.19));
+const sun=new THREE.DirectionalLight(0x8ba9df,.38);sun.position.set(-55,17,48);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1536:2048,isMobileGPU?1536:2048);sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;sun.shadow.camera.near=1;sun.shadow.camera.far=190;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.012;sun.shadow.radius=5;scene.add(sun);
 // Soft studio reflection environment for metallic car paint and clear headlamp lenses.
 const carStudioCanvas=document.createElement('canvas');carStudioCanvas.width=1024;carStudioCanvas.height=512;
 const carStudioCtx=carStudioCanvas.getContext('2d');
@@ -432,6 +433,8 @@ const cityMapUrl='./3d-city-downtown-9-high.glb';
 let cityMapReady=false,cityMap=null;
 new GLTFLoader().load(cityMapUrl,gltf=>{
  cityMap=gltf.scene;
+  // Night-city windows and luminous fixtures remain visible without adding hundreds of costly point lights.
+  cityMap.traverse(object=>{if(!object.isMesh||!object.material)return;const mats=Array.isArray(object.material)?object.material:[object.material];for(const material of mats){const label=((material.name||'')+' '+(object.name||'')).toLowerCase();if(/window|lamp|light|neon|sign|emissive|چراغ|پنجره/.test(label)){if(material.emissive){material.emissive.set(0xffb65c);material.emissiveIntensity=Math.max(material.emissiveIntensity||0,.85);}if('emissiveMap' in material)material.needsUpdate=true;}}});
  try{
  cityMap.name='ACTIVE_DOWNTOWN_CITY_MAP';
  cityMap.updateMatrixWorld(true);
@@ -646,6 +649,12 @@ city.add(cityMap);
 // Sculpted compact-hatch body: lofted cross-sections create curved shoulders,
  // tapered nose, rounded rear and a sloped cabin instead of box primitives.
 const car=new THREE.Group();car.visible=true;scene.add(car);
+// Two controllable headlamp beams: off -> dipped beam -> main beam -> off.
+let headlightMode=0;
+const headlightUnits=[];
+for(const x of [-.48,.48]){const lamp=new THREE.SpotLight(0xe6f2ff,0,85,Math.PI*.105,.48,1.35);lamp.position.set(x,.72,1.72);lamp.target.position.set(x*1.15,.12,25);lamp.castShadow=false;car.add(lamp);car.add(lamp.target);headlightUnits.push(lamp)}
+function setHeadlightMode(mode){headlightMode=mode;const low=mode===1,high=mode===2;for(const lamp of headlightUnits){lamp.intensity=high?155:low?72:0;lamp.distance=high?155:low?88:0;lamp.angle=high?Math.PI*.19:Math.PI*.105;lamp.visible=mode!==0;}const button=document.getElementById('headlight-toggle');if(button){button.dataset.mode=String(mode);button.setAttribute('aria-label',mode===0?'چراغ خاموش':mode===1?'نور پایین':'نور بالا');button.title=mode===0?'خاموش':mode===1?'نور پایین':'نور بالا';}}
+
 const exhaustFlames=[];for(const x of [-.48,.48]){const flame=new THREE.Mesh(new THREE.ConeGeometry(.16,.95,10),new THREE.MeshBasicMaterial({color:0xff6a22,transparent:true,opacity:.9,depthWrite:false}));flame.rotation.x=-Math.PI/2;flame.position.set(x,.43,-2.05);flame.visible=false;car.add(flame);exhaustFlames.push(flame)}
 let steeringVisual=0;
 function loftMesh(parent,stations,color,rough=.38,metal=.18){
@@ -1474,7 +1483,8 @@ document.querySelector('#pause-garage').addEventListener('click',()=>{
 hold(document.querySelector('#left'),()=>{left=true;right=false;steer=1},()=>{left=false;steer=right?-1:0});
 hold(document.querySelector('#right'),()=>{right=true;left=false;steer=-1},()=>{right=false;steer=left?1:0});
 addEventListener('blur',()=>{gas=brake=left=right=drifting=false;steer=0});document.addEventListener('visibilitychange',()=>{if(document.hidden){gas=brake=left=right=drifting=false;steer=0;cancelAnimationFrame(animationFrameId)}else{clock.getDelta();animationFrameId=requestAnimationFrame(animate)}});
-const driftButton=document.querySelector('#drift');driftButton.addEventListener('pointerdown',e=>{e.preventDefault();drifting=true;try{driftButton.setPointerCapture(e.pointerId)}catch(_){}});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>driftButton.addEventListener(ev,()=>drifting=false));
+document.querySelector('#headlight-toggle').addEventListener('click',()=>setHeadlightMode((headlightMode+1)%3));
+ const driftButton=document.querySelector('#drift');driftButton.addEventListener('pointerdown',e=>{e.preventDefault();drifting=true;try{driftButton.setPointerCapture(e.pointerId)}catch(_){}});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>driftButton.addEventListener(ev,()=>drifting=false));
 addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='w')gas=true;if(e.key==='ArrowDown'||e.key==='s')brake=true;if(e.key==='ArrowLeft'||e.key==='a')steer=-1;if(e.key==='ArrowRight'||e.key==='d')steer=1});
 addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='w')gas=false;if(e.key==='ArrowDown'||e.key==='s')brake=false;if(['ArrowLeft','ArrowRight','a','d'].includes(e.key))steer=0});
 const desiredCam=new THREE.Vector3(),lookTarget=new THREE.Vector3();
