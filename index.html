@@ -1780,53 +1780,59 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   }
   if(!blocked){car.position.x=nextX;car.position.z=nextZ;}else speed=0;
   car.rotation.y=heading;car.rotation.z=0; // Steering must turn the front wheels, never roll/tilt the whole car.
-  // Shared four-wheel independent suspension for every selectable car.
-  // Sample terrain beneath each wheel, then spring-damp wheel travel and chassis pitch/roll.
+  // Four independent wheel contacts: the chassis follows the actual height of each curb/road edge.
   const suspensionFront=selectedCar==='peugeot206'?peugeot206FrontWheels:(universalFrontWheels[selectedCar]||[]);
   const suspensionRear=selectedCar==='peugeot206'?peugeot206RearWheels:(universalRearWheels[selectedCar]||[]);
   const suspensionPivots=[...suspensionFront,...suspensionRear];
   if(suspensionPivots.length>=4){
    const wheelContacts=[];
    car.updateMatrixWorld(true);
-   const refreshSuspensionSamples=(++suspensionSampleFrame%4===0);
+   const refreshSuspensionSamples=(++suspensionSampleFrame%2===0);
    for(const pivot of suspensionPivots.slice(0,4)){
     let surfaceDelta=pivot.userData.cachedSurfaceDelta;
     if(refreshSuspensionSamples||surfaceDelta===undefined){
      const wheelWorld=pivot.getWorldPosition(new THREE.Vector3());
-     const rayOrigin=new THREE.Vector3(wheelWorld.x,Math.max(3.2,wheelWorld.y+2.2),wheelWorld.z);
-     cityRaycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));cityRaycaster.near=0;cityRaycaster.far=7;
+     // Start just above this wheel, not at a fixed world height, so raised curbs are detected reliably.
+     const rayOrigin=new THREE.Vector3(wheelWorld.x,wheelWorld.y+1.35,wheelWorld.z);
+     cityRaycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));
+     cityRaycaster.near=0;cityRaycaster.far=3.9;
      let surfaceY=-.16;
-     if(cityMapReady&&cityMap){const surfaceHits=cityRaycaster.intersectObject(cityMap,true);if(surfaceHits.length)surfaceY=surfaceHits[0].point.y;}
-     surfaceDelta=THREE.MathUtils.clamp(surfaceY-(-.16),-.08,.42);
+     if(cityMapReady&&cityMap){
+      const surfaceHits=cityRaycaster.intersectObject(cityMap,true);
+      if(surfaceHits.length)surfaceY=surfaceHits[0].point.y;
+     }
+     surfaceDelta=THREE.MathUtils.clamp(surfaceY-(-.16),-.12,.62);
      pivot.userData.cachedSurfaceDelta=surfaceDelta;
     }
-    wheelContacts.push({pivot,surfaceDelta});
+    wheelContacts.push({pivot,surfaceDelta,x:pivot.position.x,z:pivot.position.z});
    }
-   const frontHeight=(wheelContacts[0].surfaceDelta+wheelContacts[1].surfaceDelta)*.5;
-   const rearHeight=(wheelContacts[2].surfaceDelta+wheelContacts[3].surfaceDelta)*.5;
-   const leftHeight=(wheelContacts[0].surfaceDelta+wheelContacts[2].surfaceDelta)*.5;
-   const rightHeight=(wheelContacts[1].surfaceDelta+wheelContacts[3].surfaceDelta)*.5;
-   const meanHeight=wheelContacts.reduce((sum,c)=>sum+c.surfaceDelta,0)*.25;
-   const wheelbase=Math.max(1.5,Math.abs(wheelContacts[0].pivot.position.z-wheelContacts[2].pivot.position.z));
-   const trackWidth=Math.max(1.1,Math.abs(wheelContacts[0].pivot.position.x-wheelContacts[1].pivot.position.x));
-   const bodyTarget=THREE.MathUtils.clamp(meanHeight,0,.38);
-   car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,bodyTarget,15,dt);
+   const average=items=>items.length?items.reduce((sum,c)=>sum+c.surfaceDelta,0)/items.length:0;
+   const leftContacts=wheelContacts.filter(c=>c.x<0),rightContacts=wheelContacts.filter(c=>c.x>=0);
+   const frontContacts=wheelContacts.filter(c=>c.z>0),rearContacts=wheelContacts.filter(c=>c.z<=0);
+   const leftHeight=average(leftContacts),rightHeight=average(rightContacts);
+   const frontHeight=average(frontContacts),rearHeight=average(rearContacts);
+   const meanHeight=average(wheelContacts);
+   const wheelbase=Math.max(1.5,Math.abs(Math.max(...wheelContacts.map(c=>c.z))-Math.min(...wheelContacts.map(c=>c.z))));
+   const trackWidth=Math.max(1.1,Math.abs(Math.max(...wheelContacts.map(c=>c.x))-Math.min(...wheelContacts.map(c=>c.x))));
+   // A single pair climbing a curb now creates a visible body roll matching the curb's height.
+   const bodyTarget=THREE.MathUtils.clamp(meanHeight,0,.48);
+   car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,bodyTarget,10,dt);
    car.position.y=car.userData.suspensionY-.06;
-   const pitchTarget=THREE.MathUtils.clamp((rearHeight-frontHeight)/wheelbase*.58,-.17,.17);
-   const rollTarget=THREE.MathUtils.clamp((leftHeight-rightHeight)/trackWidth*.48,-.13,.13);
-   car.rotation.x=THREE.MathUtils.damp(car.rotation.x,pitchTarget,12,dt);
-   car.rotation.z=THREE.MathUtils.damp(car.rotation.z,rollTarget,12,dt);
+   const pitchTarget=THREE.MathUtils.clamp(Math.atan2(rearHeight-frontHeight,wheelbase)*.92,-.25,.25);
+   const rollTarget=THREE.MathUtils.clamp(Math.atan2(leftHeight-rightHeight,trackWidth)*.98,-.34,.34);
+   car.rotation.x=THREE.MathUtils.damp(car.rotation.x,pitchTarget,8,dt);
+   car.rotation.z=THREE.MathUtils.damp(car.rotation.z,rollTarget,8,dt);
    for(const contact of wheelContacts){
     const baseY=contact.pivot.userData.suspensionBaseY??contact.pivot.position.y;
     contact.pivot.userData.suspensionBaseY=baseY;
-    const travel=THREE.MathUtils.clamp(contact.surfaceDelta-car.userData.suspensionY,-.28,.28);
-    contact.pivot.position.y=THREE.MathUtils.damp(contact.pivot.position.y,baseY+travel,20,dt);
+    const travel=THREE.MathUtils.clamp(contact.surfaceDelta-car.userData.suspensionY,-.34,.34);
+    contact.pivot.position.y=THREE.MathUtils.damp(contact.pivot.position.y,baseY+travel,15,dt);
    }
   }else{
-   car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,0,9,dt);
+   car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,0,8,dt);
    car.position.y=car.userData.suspensionY-.06;
-   car.rotation.x=THREE.MathUtils.damp(car.rotation.x,0,9,dt);
-   car.rotation.z=THREE.MathUtils.damp(car.rotation.z,0,9,dt);
+   car.rotation.x=THREE.MathUtils.damp(car.rotation.x,0,8,dt);
+   car.rotation.z=THREE.MathUtils.damp(car.rotation.z,0,8,dt);
   }
   if(selectedCar==='peugeot206'&&peugeot206Wheels.length){
    const wheelSpin=direction*(speed/3.6)*dt*2.9;
