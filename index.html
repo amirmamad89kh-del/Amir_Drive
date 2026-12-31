@@ -289,7 +289,7 @@ const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:!isMobileGPU,powerPreference:'high-performance',precision:'highp'});
 // Restore crisp rendering on mobile: 2x backing resolution, capped by the device's native pixel ratio.
-let renderScale=isMobileGPU?1.25:2.0;
+let renderScale=isMobileGPU?1.0:2.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x273b62,0x090d18,.24));
 scene.add(new THREE.AmbientLight(0x263653,.19));
@@ -399,7 +399,7 @@ const garageFloor=new THREE.Mesh(garageFloorGeometry,garageFloorMaterial);garage
 let garageReflectionBusy=false,garageReflectionFrame=0;
 garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
  if(garageReflectionBusy||!garageGroup.visible)return;
- if(isMobileGPU&&(++garageReflectionFrame%30)!==0)return;
+ if(isMobileGPU&&(++garageReflectionFrame%60)!==0)return;
  garageReflectionBusy=true;
  const oldVisible=garageFloor.visible,oldTarget=activeRenderer.getRenderTarget(),oldXr=activeRenderer.xr.enabled,oldShadow=activeRenderer.shadowMap.autoUpdate;
  try{
@@ -589,7 +589,7 @@ console.info('Decorative vegetation reduced', {found:vegetationRoots.length,remo
   bump.castShadow=true;bump.receiveShadow=true;cityMap.add(bump);speedBumpsPlaced++;
  }
  console.info('Yellow-black speed bumps placed near crossroads / roads', {roadMeshes:speedBumpMeshes.length,crossroadCandidates:bumpPlacements.length,placed:speedBumpsPlaced});
- const cityProceduralNoise=noiseTexture(isMobileGPU?1024:2048,true,'micro');
+ const cityProceduralNoise=noiseTexture(isMobileGPU?512:2048,true,'micro');
  cityMap.traverse(obj=>{
   if(obj.isMesh){
    obj.castShadow=!isMobileGPU;obj.receiveShadow=!isMobileGPU;obj.frustumCulled=true;
@@ -598,23 +598,21 @@ console.info('Decorative vegetation reduced', {found:vegetationRoots.length,remo
     const upgradeCityMaterial=material=>{
      if(!material)return material;
      if(material.isMeshStandardMaterial||material.isMeshPhysicalMaterial){
-      const physical=material.isMeshPhysicalMaterial?material.clone():new THREE.MeshPhysicalMaterial().copy(material);
+      const physical=isMobileGPU?new THREE.MeshStandardMaterial().copy(material):(material.isMeshPhysicalMaterial?material.clone():new THREE.MeshPhysicalMaterial().copy(material));
       if(!physical.roughnessMap)physical.roughnessMap=cityProceduralNoise;
       if(roadLike){
-       if(!physical.bumpMap){physical.bumpMap=cityProceduralNoise;physical.bumpScale=.012;}
+       if(!isMobileGPU&&!physical.bumpMap){physical.bumpMap=cityProceduralNoise;physical.bumpScale=.012;}
        physical.roughness=Math.max(.68,physical.roughness??.85);
-       physical.clearcoat=Math.max(physical.clearcoat||0,.16);
-       physical.clearcoatRoughness=.38;
+       if(!isMobileGPU){physical.clearcoat=Math.max(physical.clearcoat||0,.16);physical.clearcoatRoughness=.38;}
       }else{
        physical.roughness=Math.max(.72,physical.roughness??.88);
-       physical.clearcoat=Math.max(physical.clearcoat||0,.035);
-       physical.clearcoatRoughness=.6;
+       if(!isMobileGPU){physical.clearcoat=Math.max(physical.clearcoat||0,.035);physical.clearcoatRoughness=.6;}
       }
       physical.needsUpdate=true;
       material=physical;
      }
      for(const map of [material.map,material.normalMap,material.roughnessMap,material.bumpMap]){
-      if(map){map.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileGPU?8:16);map.needsUpdate=true;}
+      if(map){map.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileGPU?2:16);map.needsUpdate=true;}
      }
      return material;
     };
@@ -1803,7 +1801,7 @@ const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promis
   catch(vehicleMaterialError){console.error(vehicleName+' premium-material pass skipped',vehicleMaterialError,vehicleMaterialError?.stack);}
  }
  // City material processing is isolated from vehicle loading as well.
- try{city.traverse(object=>{if(object?.isMesh){object.receiveShadow=false;object.castShadow=false;if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];for(const material of materials){material.needsUpdate=true;}}}});}
+ try{city.traverse(object=>{if(object?.isMesh){object.receiveShadow=false;object.castShadow=false;}});}
  catch(cityMaterialError){console.error('City post-processing skipped',cityMaterialError,cityMaterialError?.stack);}
 
 const failedAssets=assetResults.map((result,index)=>result.status==='rejected'?amirAssetTasks[index].url:null).filter(Boolean);
