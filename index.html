@@ -1125,18 +1125,38 @@ new GLTFLoader().load(gtrModelUrl,gltf=>{
   if(!obj.isMesh)return;
   meshCount++;obj.visible=true;obj.frustumCulled=false;obj.castShadow=true;obj.receiveShadow=true;
   const materials=Array.isArray(obj.material)?obj.material:[obj.material];
-  for(const material of materials)if(material){
+  const polishedMaterials=materials.map(source=>{
+   if(!source)return source;
+   let material=source;
    material.side=THREE.DoubleSide;
    const maxAniso=renderer.capabilities.getMaxAnisotropy();
    for(const tex of [material.map,material.normalMap,material.roughnessMap,material.metalnessMap,material.aoMap,material.emissiveMap])if(tex)tex.anisotropy=maxAniso;
-   if('envMapIntensity' in material)material.envMapIntensity=1.45;
-   if('roughness' in material&&!material.transparent)material.roughness=Math.min(material.roughness??.65,.48);
-   if('metalness' in material&&!material.transparent)material.metalness=Math.max(material.metalness??0,.12);
-   if('clearcoat' in material&&!material.transparent){material.clearcoat=.72;material.clearcoatRoughness=.18;}
+   const hsl=material.color?.getHSL?.({h:0,s:0,l:0});
+   const isOrangePaint=!!hsl&&hsl.h>.015&&hsl.h<.15&&hsl.s>.32;
+   if(isOrangePaint&&!material.transparent){
+    const polished=new THREE.MeshPhysicalMaterial();polished.copy(material);
+    polished.roughness=.24;polished.metalness=.32;polished.clearcoat=.95;polished.clearcoatRoughness=.12;
+    polished.envMapIntensity=2.0;polished.needsUpdate=true;material=polished;
+   }else if(!material.transparent&&'roughness' in material){
+    material.roughness=Math.min(material.roughness??.65,.38);
+    if('metalness' in material)material.metalness=Math.max(material.metalness??0,.16);
+    if('envMapIntensity' in material)material.envMapIntensity=1.8;
+   }
    material.needsUpdate=true;
-  }
+   return material;
+  });
+  obj.material=Array.isArray(obj.material)?polishedMaterials:polishedMaterials[0];
  });
  if(meshCount===0){console.error('GT race car GLB contains no visible meshes');return;}
+ // Add illuminated rear lamps because the imported GT model has no dependable rear-light meshes.
+ const rearBounds=safeObjectBounds(gtr),rearSize=rearBounds.getSize(new THREE.Vector3());
+ const rearLampY=rearBounds.min.y+rearSize.y*.59,rearLampZ=rearBounds.min.z-.025;
+ for(const side of [-1,1]){
+  const lampHousing=new THREE.Mesh(new THREE.BoxGeometry(rearSize.x*.235,rearSize.y*.085,.045),new THREE.MeshStandardMaterial({color:0x26050a,roughness:.42,metalness:.18}));
+  lampHousing.position.set(side*rearSize.x*.285,rearLampY,rearLampZ);lampHousing.castShadow=true;gtr.add(lampHousing);
+  const lampLens=new THREE.Mesh(new THREE.BoxGeometry(rearSize.x*.205,rearSize.y*.058,.025),new THREE.MeshStandardMaterial({color:0xff182b,emissive:0xe00018,emissiveIntensity:1.65,roughness:.2,metalness:.12}));
+  lampLens.position.set(side*rearSize.x*.285,rearLampY,rearLampZ-.028);gtr.add(lampLens);
+ }
  configureCarGlassAndInterior(gtr,'camaro',dims);
  camaroModel.clear();
  camaroModel.add(gtr);
