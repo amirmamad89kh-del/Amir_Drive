@@ -1,1 +1,1 @@
-Build the current AMIR DRIVE 3D APK.
+Rebuild APK with complete custom garage assets
