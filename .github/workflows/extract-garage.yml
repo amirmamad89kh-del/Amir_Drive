@@ -24,12 +24,12 @@ jobs:
           mkdir -p /tmp/garage-source/extracted
           unar -f -o /tmp/garage-source/extracted /tmp/garage-source/source/sket.rar
           find /tmp/garage-source/extracted -maxdepth 2 -type f -printf '%p %s bytes\\n'
-          test -s /tmp/garage-source/extracted/car.gltf
-          test -s /tmp/garage-source/extracted/car.bin
-          cp /tmp/garage-source/extracted/car.gltf garage/
-          cp /tmp/garage-source/extracted/car.bin garage/
-          cp /tmp/garage-source/extracted/*.jpg garage/
-          cp /tmp/garage-source/extracted/*.png garage/
+          test -s /tmp/garage-source/extracted/sket/car.gltf
+          test -s /tmp/garage-source/extracted/sket/car.bin
+          cp /tmp/garage-source/extracted/sket/car.gltf garage/
+          cp /tmp/garage-source/extracted/sket/car.bin garage/
+          cp /tmp/garage-source/extracted/sket/*.jpg garage/
+          cp /tmp/garage-source/extracted/sket/*.png garage/
           echo "Extracted files:"
           ls -lh garage/
       - name: Commit extracted model
