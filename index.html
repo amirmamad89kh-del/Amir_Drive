@@ -1236,33 +1236,8 @@ const peugeot206LoadSuccess=async gltf=>{
    const rollPivot=new THREE.Group();
    rollPivot.name='PEUGEOT206_ROLL_PIVOT_'+wheelAssembly.name.slice(-2);
    steerPivot.add(rollPivot);
-   // Replace only the old wheel face; retain the original tire, sidewall and tread.
-   if(diskaGltfScene){
-    // Hide every exported original wheel-face mesh, not just the first match.
-    // This prevents one side from retaining the factory rim.
-    for(const oldDisk of wheelMeshes){
-     if(/disk-material/i.test(String(oldDisk.name||'')))oldDisk.visible=false;
-    }
-    const rim=diskaGltfScene.clone(true);
-    rim.updateMatrixWorld(true);
-    const rimBounds=new THREE.Box3().setFromObject(rim);
-    const rimSize=rimBounds.getSize(new THREE.Vector3());
-    const rimCenter=rimBounds.getCenter(new THREE.Vector3());
-    const rimDiameter=Math.max(rimSize.y,rimSize.z);
-    if(rimDiameter>0.001){
-     const rimScale=(wheelDiameter*.76)/rimDiameter;
-     rim.scale.setScalar(rimScale);
-     rim.position.copy(rimCenter).multiplyScalar(-rimScale);
-     rim.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
-     rollPivot.add(rim);
-     // Add the reverse-facing copy so the alloy face is visible from both
-     // the left and right sides of the vehicle.
-     const reverseRim=rim.clone(true);
-     reverseRim.rotation.y=Math.PI;
-     reverseRim.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
-     rollPivot.add(reverseRim);
-    }else console.warn('Diska model has invalid dimensions; original rim retained.');
-   }
+   // Keep the original wheel assembly intact. The imported rim model has
+   // incompatible local orientation/offset and must not be placed here.
    for(const mesh of wheelMeshes)rollPivot.attach(mesh);
    peugeot206Wheels.push(rollPivot);
    if(/_(FR|FL)$/.test(wheelAssembly.name))peugeot206FrontWheels.push(steerPivot);
