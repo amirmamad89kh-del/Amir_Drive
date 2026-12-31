@@ -276,16 +276,16 @@ setLoadingStatus('در حال راه‌اندازی موتور سه‌بعدی�
 document.querySelector('#loading-fill').style.width='5%';
 document.querySelector('#loading-percent').textContent='۵٪';
 const root=document.querySelector('#game'),scene=new THREE.Scene();
-scene.background=new THREE.Color(0x9ac4d3);scene.fog=new THREE.Fog(0x9ac4d3,180,1800);
+scene.background=new THREE.Color(0x9ac4d3);scene.fog=new THREE.Fog(0x59616c,150,1450);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
 let renderScale=isMobileGPU?1.5:2.0;
 let qualityFrames=0,qualitySampleStart=performance.now();
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xd8efff,0x4c5541,1.65));
-const sun=new THREE.DirectionalLight(0xffe1b4,2.35);sun.position.set(-45,85,35);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1536:2048,isMobileGPU?1536:2048);sun.shadow.camera.left=-115;sun.shadow.camera.right=115;sun.shadow.camera.top=115;sun.shadow.camera.bottom=-115;sun.shadow.camera.near=1;sun.shadow.camera.far=320;sun.shadow.bias=-0.00018;sun.shadow.normalBias=.025;sun.shadow.radius=5;scene.add(sun);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x8998ad,0x30382f,.78));
+const sun=new THREE.DirectionalLight(0xffc58b,1.35);sun.position.set(-45,38,35);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1536:2048,isMobileGPU?1536:2048);sun.shadow.camera.left=-115;sun.shadow.camera.right=115;sun.shadow.camera.top=115;sun.shadow.camera.bottom=-115;sun.shadow.camera.near=1;sun.shadow.camera.far=240;sun.shadow.bias=-0.00022;sun.shadow.normalBias=.018;sun.shadow.radius=6;scene.add(sun);
 // Soft studio reflection environment for metallic car paint and clear headlamp lenses.
 const carStudioCanvas=document.createElement('canvas');carStudioCanvas.width=1024;carStudioCanvas.height=512;
 const carStudioCtx=carStudioCanvas.getContext('2d');
@@ -473,55 +473,70 @@ const vegetationRoots=vegetationNodes.filter(node=>!vegetationNodes.some(other=>
 const vegetationToRemove=vegetationRoots.filter((node,index)=>index%2===1);
 for(const node of vegetationToRemove){if(node.parent)node.parent.remove(node);}
 console.info('Decorative vegetation reduced', {found:vegetationRoots.length,removed:vegetationToRemove.length,remaining:vegetationRoots.length-vegetationToRemove.length});
-// Procedurally add a varied set of compact, yellow-and-black speed bumps
- // to suitable named road meshes. Their raised geometry is also sampled by the
- // wheel-contact suspension raycasts below.
+// Build yellow-black speed bumps on road meshes, prioritising positions just before detected crossroads.
  const speedBumpCanvas=document.createElement('canvas');
  speedBumpCanvas.width=512;speedBumpCanvas.height=128;
  const speedBumpCtx=speedBumpCanvas.getContext('2d');
  speedBumpCtx.fillStyle='#f4c51d';speedBumpCtx.fillRect(0,0,512,128);
  let bumpSeed=24681357;
  const bumpRandom=()=>{bumpSeed=(bumpSeed*1664525+1013904223)>>>0;return bumpSeed/4294967296;};
- for(let dot=0;dot<2600;dot++){
-  const radius=.45+bumpRandom()*.8;
-  speedBumpCtx.fillStyle='rgba(12,14,16,'+(.72+bumpRandom()*.25)+')';
-  speedBumpCtx.beginPath();speedBumpCtx.arc(bumpRandom()*512,bumpRandom()*128,radius,0,Math.PI*2);speedBumpCtx.fill();
- }
+ for(let dot=0;dot<3000;dot++){const radius=.45+bumpRandom()*.75;speedBumpCtx.fillStyle='rgba(12,14,16,'+(.72+bumpRandom()*.25)+')';speedBumpCtx.beginPath();speedBumpCtx.arc(bumpRandom()*512,bumpRandom()*128,radius,0,Math.PI*2);speedBumpCtx.fill();}
  const speedBumpTexture=new THREE.CanvasTexture(speedBumpCanvas);
- speedBumpTexture.colorSpace=THREE.SRGBColorSpace;
- speedBumpTexture.wrapS=speedBumpTexture.wrapT=THREE.ClampToEdgeWrapping;
+ speedBumpTexture.colorSpace=THREE.SRGBColorSpace;speedBumpTexture.wrapS=speedBumpTexture.wrapT=THREE.ClampToEdgeWrapping;
  speedBumpTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
  const speedBumpMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:speedBumpTexture,roughness:.92});
  const speedBumpMeshes=[];
+ cityMap.updateMatrixWorld(true);
  cityMap.traverse(obj=>{
-  if(!obj.isMesh||!/(road|street|asphalt|driveway)/i.test(String(obj.name||'')))return;
+  if(!obj.isMesh) return;
   try{
    const b=safeObjectBounds(obj),d=b.getSize(new THREE.Vector3());
-   if(d.x>8&&d.z>=2.8&&d.z<=24&&d.x<360)speedBumpMeshes.push({mesh:obj,bounds:b,axis:'x'});
-   else if(d.z>8&&d.x>=2.8&&d.x<=24&&d.z<360)speedBumpMeshes.push({mesh:obj,bounds:b,axis:'z'});
+   const name=String(obj.name||'')+' '+String(obj.material?.name||'');
+   const namedRoad=/(road|street|asphalt|driveway|pavement)/i.test(name);
+   const flatRoadLike=d.y<1.35&&d.x>10&&d.z>2.8&&d.x<420&&d.z<32;
+   const flatRoadLikeZ=d.y<1.35&&d.z>10&&d.x>2.8&&d.z<420&&d.x<32;
+   if(namedRoad||flatRoadLike||flatRoadLikeZ){
+    if(d.x>8&&d.z>=2.8&&d.z<=32&&d.x<420)speedBumpMeshes.push({mesh:obj,bounds:b,axis:'x'});
+    else if(d.z>8&&d.x>=2.8&&d.x<=32&&d.z<420)speedBumpMeshes.push({mesh:obj,bounds:b,axis:'z'});
+   }
   }catch(_){}
  });
+ const bumpPlacements=[];
+ // Crossroad candidates: place a bump on each road roughly 7–10 world units before the crossing.
+ const xRoads=speedBumpMeshes.filter(e=>e.axis==='x'),zRoads=speedBumpMeshes.filter(e=>e.axis==='z');
+ for(const xr of xRoads)for(const zr of zRoads){
+  const xb=xr.bounds,zb=zr.bounds;
+  const crossX=(zb.min.x+zb.max.x)*.5,crossZ=(xb.min.z+xb.max.z)*.5;
+  if(crossX>=xb.min.x+7&&crossX<=xb.max.x-7&&crossZ>=zb.min.z+7&&crossZ<=zb.max.z-7){
+   bumpPlacements.push({entry:xr,x:crossX-8,z:crossZ},{entry:zr,x:crossX,z:crossZ-8});
+  }
+ }
+ // If the city mesh is merged and crossroads cannot be separated by mesh bounds, distribute bumps along detected road lanes.
+ if(!bumpPlacements.length){
+  for(let n=0;n<Math.min(48,speedBumpMeshes.length*3);n++){
+   const entry=speedBumpMeshes[Math.floor(bumpRandom()*speedBumpMeshes.length)];
+   const b=entry.bounds;
+   const along=entry.axis==='x'?THREE.MathUtils.lerp(b.min.x,b.max.x,.16+bumpRandom()*.68):THREE.MathUtils.lerp(b.min.z,b.max.z,.16+bumpRandom()*.68);
+   const across=entry.axis==='x'?(b.min.z+b.max.z)*.5:(b.min.x+b.max.x)*.5;
+   bumpPlacements.push({entry,x:entry.axis==='x'?along:across,z:entry.axis==='x'?across:along});
+  }
+ }
  let speedBumpsPlaced=0;
- for(let n=0;n<Math.min(34,speedBumpMeshes.length*2);n++){
-  if(!speedBumpMeshes.length)break;
-  const entry=speedBumpMeshes[Math.floor(bumpRandom()*speedBumpMeshes.length)];
-  const b=entry.bounds;
-  const along=entry.axis==='x'?THREE.MathUtils.lerp(b.min.x,b.max.x,.12+bumpRandom()*.76):THREE.MathUtils.lerp(b.min.z,b.max.z,.12+bumpRandom()*.76);
-  const across=entry.axis==='x'?(b.min.z+b.max.z)*.5:(b.min.x+b.max.x)*.5;
-  const rayOrigin=entry.axis==='x'?new THREE.Vector3(along,b.max.y+8,across):new THREE.Vector3(across,b.max.y+8,along);
+ for(const placement of bumpPlacements.slice(0,64)){
+  const {entry,x,z}=placement,b=entry.bounds;
+  const rayOrigin=new THREE.Vector3(x,b.max.y+8,z);
   cityRaycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));cityRaycaster.near=0;cityRaycaster.far=30;
   const hit=cityRaycaster.intersectObject(entry.mesh,false)[0];
   if(!hit||hit.face?.normal?.y<.72)continue;
-  const crossWidth=THREE.MathUtils.clamp(entry.axis==='x'?b.getSize(new THREE.Vector3()).z*.76:b.getSize(new THREE.Vector3()).x*.76,2.8,5.2);
-  const acrossLength=THREE.MathUtils.clamp(2.5+bumpRandom()*1.1,2.5,3.6);
-  const bump=new THREE.Mesh(new THREE.BoxGeometry(entry.axis==='x'?.62:crossWidth,.12,entry.axis==='x'?crossWidth:.62),speedBumpMaterial);
+  const d=b.getSize(new THREE.Vector3());
+  const roadWidth=entry.axis==='x'?d.z:d.x;
+  const width=THREE.MathUtils.clamp(roadWidth*.82,3.0,5.4);
+  const bump=new THREE.Mesh(new THREE.BoxGeometry(entry.axis==='x'?.72:width,.16,entry.axis==='x'?width:.72),speedBumpMaterial);
   bump.name='AMIR_RANDOM_YELLOW_BLACK_SPEED_BUMP';
-  bump.position.set(hit.point.x,hit.point.y+.06,hit.point.z);
-  bump.rotation.y=entry.axis==='x'?0:Math.PI/2;
-  bump.castShadow=true;bump.receiveShadow=true;
-  cityMap.add(bump);speedBumpsPlaced++;
+  bump.position.set(hit.point.x,hit.point.y+.08,hit.point.z);
+  bump.castShadow=true;bump.receiveShadow=true;cityMap.add(bump);speedBumpsPlaced++;
  }
- console.info('Random yellow-black speed bumps placed',speedBumpsPlaced);
+ console.info('Yellow-black speed bumps placed near crossroads / roads', {roadMeshes:speedBumpMeshes.length,crossroadCandidates:bumpPlacements.length,placed:speedBumpsPlaced});
  const cityProceduralNoise=noiseTexture(2048,true,'micro');
  cityMap.traverse(obj=>{
   if(obj.isMesh){
@@ -1485,7 +1500,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    for(const pivot of [...front,...rear])if(pivot.userData.rollPivot)pivot.userData.rollPivot.rotation.x+=wheelSpin;
   }
   // Track the car with a tighter directional-shadow frustum for cleaner, softer shadows.
-  sun.position.set(car.position.x-45,85,car.position.z+35);
+  sun.position.set(car.position.x-45,38,car.position.z+35);
   sun.target.position.set(car.position.x,0,car.position.z);
   sun.target.updateMatrixWorld();
   sun.shadow.camera.position.copy(sun.position);
