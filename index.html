@@ -1444,12 +1444,12 @@ const mainMenu=document.querySelector('#mainmenu');window.__amirActivateGame=()=
  document.getElementById(choices[kind])?.classList.add('active');
  document.querySelector('#car-picker').classList.remove('open');
  const ready=kind==='purple'?purpleReady:kind==='camaro'?gtrReady:peugeot206Ready;
- if(!ready){
+ if(!ready && amirBoot.activated){
   const names={purple:'ماشین درگ بنفش',camaro:'GT Race Car',peugeot206:'Peugeot 206'};
   let notice=document.getElementById('car-load-notice');
-  if(!notice && amirBoot.activated){notice=document.createElement('div');notice.id='car-load-notice';notice.style.cssText='position:fixed;top:52px;left:12px;z-index:9999;background:#8b1028;color:white;padding:10px;border-radius:8px;font:12px Tahoma';document.body.appendChild(notice)}
+  if(!notice){notice=document.createElement('div');notice.id='car-load-notice';notice.style.cssText='position:fixed;top:52px;left:12px;z-index:9999;background:#8b1028;color:white;padding:10px;border-radius:8px;font:12px Tahoma';document.body.appendChild(notice)}
   notice.textContent='مدل '+(names[kind]||'ماشین')+' هنوز بارگذاری نشده؛ اتصال و فایل مدل را بررسی می‌کنم.';
- }else document.getElementById('car-load-notice')?.remove();
+ }else if(ready) document.getElementById('car-load-notice')?.remove();
 }
 document.querySelector('#peugeot206-car').addEventListener('click',()=>selectCar('peugeot206'));
 document.querySelector('#camaro-car').addEventListener('click',()=>selectCar('camaro'));
