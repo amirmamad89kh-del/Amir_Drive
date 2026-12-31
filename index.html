@@ -1819,7 +1819,9 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,bodyTarget,10,dt);
    car.position.y=car.userData.suspensionY-.06;
    const pitchTarget=THREE.MathUtils.clamp(Math.atan2(rearHeight-frontHeight,wheelbase)*.92,-.25,.25);
-   const rollTarget=THREE.MathUtils.clamp(Math.atan2(leftHeight-rightHeight,trackWidth)*.98,-.34,.34);
+   // Three.js positive Z rotation raises the +X (right) side and lowers the -X (left) side.
+   // Therefore the height difference must be right minus left: the side on the curb rises.
+   const rollTarget=THREE.MathUtils.clamp(Math.atan2(rightHeight-leftHeight,trackWidth)*.98,-.34,.34);
    car.rotation.x=THREE.MathUtils.damp(car.rotation.x,pitchTarget,8,dt);
    car.rotation.z=THREE.MathUtils.damp(car.rotation.z,rollTarget,8,dt);
    for(const contact of wheelContacts){
