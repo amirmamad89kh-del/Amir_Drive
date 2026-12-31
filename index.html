@@ -1610,38 +1610,12 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    }
    for(const mesh of cityCollisionLargeMeshes)collisionCandidatesSet.add(mesh);
    const collisionCandidates=[...collisionCandidatesSet];
-   // Swept footprint test against cached world-space bounds catches narrow
-   // vertical props even when a ray would pass between their triangles.
-   const carRadius=.98;
-   const carBottom=car.position.y+.18,carTop=car.position.y+1.62;
-   for(const mesh of collisionCandidates){
-    const bounds=mesh.userData.amirCollisionBounds;
-    if(!bounds)continue;
-    if(bounds.max.y<carBottom||bounds.min.y>carTop)continue;
-    const minX=bounds.min.x-carRadius,maxX=bounds.max.x+carRadius;
-    const minZ=bounds.min.z-carRadius,maxZ=bounds.max.z+carRadius;
-    // Closest point from obstacle AABB to the car's proposed movement segment.
-    const cx=THREE.MathUtils.clamp(nextX,minX,maxX);
-    const cz=THREE.MathUtils.clamp(nextZ,minZ,maxZ);
-    const px=THREE.MathUtils.clamp(car.position.x,minX,maxX);
-    const pz=THREE.MathUtils.clamp(car.position.z,minZ,maxZ);
-    const endDistance=Math.hypot(nextX-cx,nextZ-cz);
-    const startDistance=Math.hypot(car.position.x-px,car.position.z-pz);
-    if(endDistance<.02||startDistance<.02){blocked=true;break;}
-    // Segment/AABB slab test, expanded by the car footprint.
-    let tMin=0,tMax=1;
-    for(const [origin,delta,lo,hi] of [[car.position.x,dx,minX,maxX],[car.position.z,dz,minZ,maxZ]]){
-     if(Math.abs(delta)<1e-6){if(origin<lo||origin>hi){tMin=2;break;}}
-     else{
-      let a=(lo-origin)/delta,b=(hi-origin)/delta;if(a>b){const q=a;a=b;b=q;}
-      tMin=Math.max(tMin,a);tMax=Math.min(tMax,b);
-     }
-    }
-    if(tMin<=tMax&&tMax>=0&&tMin<=1){blocked=true;break;}
-   }
-   // Optimized fallback for merged city geometry: three forward probes replace
-   // the former 26 full/secondary triangle raycasts per movement frame.
-   // Broad-phase AABB checks above still handle individual buildings and props.
+   // Use triangle-level wall probes for movement blocking.
+   // Cached AABBs are intentionally not used here: imported city GLBs can contain
+   // oversized/merged mesh bounds that extend into empty road space and cause
+   // invisible collision walls in the middle of streets.
+   // Exact triangle-level fallback for merged city geometry: three forward probes
+   // prevent false stops from oversized imported mesh bounding boxes.
    if(!blocked){
     const moveDirection=new THREE.Vector3(dx/travel,0,dz/travel);
     const probeOffsets=[-.68,0,.68];
