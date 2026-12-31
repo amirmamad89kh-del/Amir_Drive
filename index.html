@@ -489,7 +489,9 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  for(const z of [1.00,1.70]){
   const rollerRadius=.20,rollerY=-.035;
   const roller=new THREE.Mesh(new THREE.CylinderGeometry(rollerRadius,rollerRadius,1.85,40),rollerMat);
+  roller.name='AMIR_DYNO_ROLLER';
   roller.rotation.z=Math.PI/2;roller.position.set(0,rollerY,z);dynoRoom.add(roller);
+  window.__amirDynoRollers=window.__amirDynoRollers||[];window.__amirDynoRollers.push(roller);
   for(const side of [-1,1]){
    const ring=new THREE.Mesh(new THREE.CylinderGeometry(rollerRadius+.012,rollerRadius+.012,.045,32),trimMat);
    ring.rotation.z=Math.PI/2;ring.position.set(side*.91,rollerY,z);dynoRoom.add(ring);
@@ -1533,6 +1535,18 @@ const peugeot206LoadSuccess=async gltf=>{
    const rearZ=peugeot206RearWheels.reduce((sum,w)=>sum+w.position.z,0)/peugeot206RearWheels.length;
    const measured=Math.abs(frontZ-rearZ);
    if(Number.isFinite(measured)&&measured>.5)peugeot206Wheelbase=measured;
+   // Align dyno rollers to the actual front axle of the imported 206.
+   car.updateMatrixWorld(true);
+   const frontCenters=peugeot206FrontWheels.map(w=>w.getWorldPosition(new THREE.Vector3()));
+   const axleZ=frontCenters.reduce((sum,p)=>sum+p.z,0)/frontCenters.length;
+   const axleY=frontCenters.reduce((sum,p)=>sum+p.y,0)/frontCenters.length;
+   const rollers=window.__amirDynoRollers||[];
+   if(rollers.length>=2){
+    const rollerGap=.48,rollerRadius=.20,estimatedTireRadius=.31;
+    rollers[0].position.set(0,axleY-estimatedTireRadius+rollerRadius,axleZ-rollerGap/2);
+    rollers[1].position.set(0,axleY-estimatedTireRadius+rollerRadius,axleZ+rollerGap/2);
+    console.info('Dyno rollers aligned to Peugeot 206 front axle',{axleZ,axleY,rollerGap});
+   }
   }
   configureCarGlassAndInterior(model,'peugeot206',finalDims);
  // Determine the driver's side from the GLB's actual FL wheel pivot.
@@ -1609,8 +1623,9 @@ car.position.set(0,0,0);
 // City traffic vehicles temporarily disabled; they will be reintroduced after redesign.
 let started=false,gas=false,brake=false,left=false,right=false,drifting=false,nitroHeld=false,nitroUnlocked=false,speed=0,score=0,steer=0,heading=0,motionDirection=1,gearMode='D',autoGear=1,shiftTimer=0,rpmNow=850,cameraMode='chase',clock=new THREE.Clock();const upgrades={speed:0,body:0,gear:0,accel:0,tires:0,nitro:1};
 const speedEl=document.querySelector('#speed'),scoreEl=document.querySelector('#score'),startScreen=document.querySelector('#startscreen');
-const mainMenu=document.querySelector('#mainmenu');window.__amirActivateGame=()=>{try{if(started)return true;car.visible=true;document.body.classList.add('force-landscape');startScreen.style.setProperty('display','none','important');mainMenu.style.setProperty('display','block','important');garageGroup.visible=true;city.visible=false;ground.visible=false;document.querySelector('#hud').style.display='none';car.position.set(0,0,0);car.rotation.set(0,0,0);cameraMode='orbit';orbitYaw=.32;orbitPitch=.20;orbitDistance=7.2;resizeGame();amirBoot.activated=true;console.info('AMIR DRIVE startup: garage activated');return true}catch(activationError){console.error('AMIR DRIVE activation failed',activationError);return false}};function enterCity(){window.__amirCityEntered=true;started=true;mainMenu.style.display='none';garageGroup.visible=false;city.visible=true;ground.visible=true;document.querySelector('#hud').style.display='block';cameraMode='chase';orbitYaw=0;orbitPitch=.30;orbitDistance=10.6;car.position.set(0,0,0);car.rotation.set(0,0,0);try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}try{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}resizeGame()}document.querySelector('#enter-city').addEventListener('click',enterCity);document.querySelector('#choose-car').addEventListener('click',()=>document.querySelector('#car-picker').classList.toggle('open'));document.querySelector('#close-picker').addEventListener('click',()=>document.querySelector('#car-picker').classList.remove('open'));function selectCar(kind){
+const mainMenu=document.querySelector('#mainmenu');window.__amirActivateGame=()=>{try{if(started)return true;car.visible=true;document.body.classList.add('force-landscape');startScreen.style.setProperty('display','none','important');mainMenu.style.setProperty('display','block','important');garageGroup.visible=true;city.visible=false;ground.visible=false;document.querySelector('#hud').style.display='none';car.position.set(0,0,0);car.rotation.set(selectedCar==='peugeot206'?-0.12:0,0,0);cameraMode='orbit';orbitYaw=.32;orbitPitch=.20;orbitDistance=7.2;resizeGame();amirBoot.activated=true;console.info('AMIR DRIVE startup: garage activated');return true}catch(activationError){console.error('AMIR DRIVE activation failed',activationError);return false}};function enterCity(){window.__amirCityEntered=true;started=true;mainMenu.style.display='none';garageGroup.visible=false;city.visible=true;ground.visible=true;document.querySelector('#hud').style.display='block';cameraMode='chase';orbitYaw=0;orbitPitch=.30;orbitDistance=10.6;car.position.set(0,0,0);car.rotation.set(0,0,0);try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}try{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}resizeGame()}document.querySelector('#enter-city').addEventListener('click',enterCity);document.querySelector('#choose-car').addEventListener('click',()=>document.querySelector('#car-picker').classList.toggle('open'));document.querySelector('#close-picker').addEventListener('click',()=>document.querySelector('#car-picker').classList.remove('open'));function selectCar(kind){
  selectedCar=kind;
+ if(!started&&garageGroup.visible)car.rotation.x=kind==='peugeot206'?-0.12:0;
  // The low-detail built-in body is only a temporary fallback while the
  // original purple GLB is loading; never leave it visible over another car.
  proceduralCarParts.forEach(part=>part.visible=kind==='purple'&&!purpleReady);
@@ -1662,7 +1677,7 @@ document.querySelector('#pause-garage').addEventListener('click',()=>{
  document.querySelector('#hud').style.display='none';
  mainMenu.style.display='block';
  document.querySelector('#car-picker').classList.remove('open');
- car.position.set(0,0,0);car.rotation.set(0,0,0);
+ car.position.set(0,0,0);car.rotation.set(selectedCar==='peugeot206'?-0.12:0,0,0);
  cameraMode='orbit';orbitYaw=.32;orbitPitch=.20;orbitDistance=10.8;
  resizeGame();
 });
@@ -1899,15 +1914,8 @@ car.updateMatrixWorld(true);
 // Wait until the city and every selectable vehicle has finished loading and processing.
 document.querySelector('#loading-copy').textContent='در حال بارگذاری همه ماشین‌ها و نقشه…';
 setLoadingStatus('در حال بررسی نهایی نقشه و چهار ماشین…');
-const assetResults=await Promise.race([
- Promise.allSettled(amirAssetTasks.map(item=>item.promise)),
- new Promise(resolve=>setTimeout(()=>resolve(null),45000))
-]);
- const startupTimedOut=!Array.isArray(assetResults);
- if(startupTimedOut){
-  console.warn('AMIR startup soft deadline reached; activating the garage while remaining assets continue loading.');
-  setLoadingStatus('گاراژ در حال آماده‌سازی است؛ دریافت فایل‌های باقی‌مانده در پس‌زمینه ادامه دارد.');
- }
+const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promise));
+ const startupTimedOut=false;
  // Apply premium materials independently: one malformed vehicle must not block the others.
  for(const [vehicleName,modelRoot] of [['Purple',purpleModel],['GT Race',camaroModel],['Peugeot 206',peugeot206Model]]){
   try{applyPremiumCarMaterials(modelRoot);}
@@ -1918,20 +1926,21 @@ const assetResults=await Promise.race([
  catch(cityMaterialError){console.error('City post-processing skipped',cityMaterialError,cityMaterialError?.stack);}
 
 const failedAssets=(assetResults||[]).map((result,index)=>result.status==='rejected'?amirAssetTasks[index].url:null).filter(Boolean);
-if(failedAssets.length&&!startupTimedOut){
- const names=failedAssets.map(url=>url.includes('garage/car.gltf')?'گاراژ جدید':url.includes('3d-city')?'نقشه شهر':url.includes('mint.gg')?'ماشین بنفش':url.includes('gt-race')?'ماشین GT':'پژو ۲۰۶');
- const message='بارگذاری بعضی فایل‌ها ناموفق بود: '+names.join('، ')+'. ماشین‌های آماده در گاراژ قابل استفاده‌اند.';
+if(failedAssets.length){
+ const names=failedAssets.map(url=>url.includes('garage/car.gltf')?'گاراژ جدید':url.includes('3d-city')?'نقشه شهر':url.includes('mint.gg')?'ماشین بنفش':url.includes('gt-race')?'ماشین GT':'فایل سه‌بعدی');
+ const message='پایان دریافت فایل‌ها؛ بعضی فایل‌ها بارگذاری نشدند: '+names.join('، ')+'.';
  setLoadingStatus(message);
  document.querySelector('#loading-copy').textContent=message;
- document.querySelector('#loading-percent').textContent='Incomplete';
- document.querySelector('#startscreen').classList.add('error');
- console.error('AMIR asset loading failed or timed out',failedAssets,assetResults);
+ console.error('AMIR asset loading failed',failedAssets,assetResults);
+ updateLoadingProgress(100);
+ await new Promise(resolve=>setTimeout(resolve,2600));
  const garageActivated=window.__amirActivateGame();
  if(garageActivated)document.querySelector('#loading-copy').textContent=message;
 }else{
  updateLoadingProgress(100);
  document.querySelector('#loading-copy').textContent='تمام ماشین‌ها و نقشه آماده‌اند';
  setLoadingStatus('بارگذاری کامل شد؛ در حال ورود به گاراژ…');
+ await new Promise(resolve=>setTimeout(resolve,2600));
  const garageActivated=window.__amirActivateGame();
  if(garageActivated)document.querySelector('#loading-copy').textContent='بازی آماده است';
  else document.querySelector('#loading-copy').textContent='خطا در ورود به گاراژ؛ پیام خطا را بررسی کن.';
