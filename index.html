@@ -59,7 +59,7 @@ button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filt
 #mainmenu{display:none;position:fixed;inset:0;z-index:60;pointer-events:none;color:#fff}
 .menu-shade{position:absolute;inset:0;background:linear-gradient(90deg,#030609d9 0%,#03060955 42%,#03060918 70%,#03060988 100%),linear-gradient(0deg,#030609a8,transparent 35%,#03060955)}
 .menu-brand{position:absolute;top:clamp(20px,5vh,48px);left:clamp(22px,5vw,70px);direction:ltr;font-size:clamp(25px,4vw,48px);font-weight:1000;letter-spacing:2px;text-shadow:0 3px 20px #000}.menu-brand span{color:#bd2d62}.menu-subtitle{position:absolute;top:calc(clamp(20px,5vh,48px) + 52px);left:clamp(24px,5vw,72px);font-size:11px;letter-spacing:4px;color:#c3cbd3;direction:ltr}
-.menu-actions{position:absolute;left:clamp(20px,5vw,72px);top:50%;transform:translateY(-42%);display:flex;flex-direction:column;gap:13px;width:min(280px,42vw);pointer-events:auto}
+.menu-actions{position:absolute;left:50%;right:auto;bottom:max(28px,calc(env(safe-area-inset-bottom) + 22px));top:auto;transform:translateX(-50%);display:flex;flex-direction:row;align-items:stretch;justify-content:center;gap:clamp(8px,2vw,18px);width:min(760px,92vw);pointer-events:auto}.menu-actions .menu-action{flex:1;min-width:0;min-height:64px;justify-content:center;text-align:center;padding:12px 10px;font-size:clamp(12px,1.7vw,17px)}.menu-actions .menu-action span{display:none}@media(max-width:650px){.menu-actions{bottom:max(22px,calc(env(safe-area-inset-bottom) + 16px));width:94vw;gap:7px}.menu-actions .menu-action{min-height:56px;padding:10px 5px;font-size:clamp(11px,3vw,14px)}}
 .menu-action{min-height:58px;padding:14px 20px;border-radius:7px;border:1px solid #ffffff40;background:linear-gradient(135deg,#080a0d,#171a1f);color:#fff;font-size:clamp(14px,1.8vw,18px);font-weight:900;letter-spacing:.3px;box-shadow:0 9px 24px #0009;text-align:right;display:flex;align-items:center;justify-content:space-between;gap:14px}.menu-action span{font-size:10px;color:#9da6b1;font-weight:500}.menu-action.primary{border-color:#a92b57;background:linear-gradient(120deg,#090a0d,#21101a)}
 .menu-footer{position:absolute;right:26px;bottom:22px;font-size:10px;color:#aab3bd;letter-spacing:2px;direction:ltr}
 #car-picker{display:none;position:absolute;left:clamp(16px,4vw,58px);right:clamp(16px,4vw,58px);bottom:18px;padding:13px 15px 15px;border:1px solid #ffffff3b;border-radius:12px;background:#080b10ef;backdrop-filter:blur(14px);pointer-events:auto;box-shadow:0 12px 40px #000b}#car-picker.open{display:block}.picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-weight:900}.picker-close{background:#24272c;border:1px solid #ffffff33;border-radius:7px;padding:6px 12px;font-size:12px}.car-list{display:flex;gap:10px;overflow-x:auto;padding-bottom:3px}.car-choice{min-width:170px;max-width:220px;flex:0 0 170px;border:1px solid #a62b57;background:linear-gradient(145deg,#191b20,#090a0d);border-radius:9px;padding:10px;text-align:right}.car-choice strong{display:block;font-size:13px}.car-choice small{display:block;color:#aab2bd;margin-top:5px;font-size:10px}.car-choice.active{box-shadow:0 0 0 1px #e94d82,0 0 18px #9f1e4b66}
@@ -98,7 +98,7 @@ button:active{filter:brightness(1.35)}
  <button id="drift">دریفت</button><button id="nitro" class="nitro-btn" aria-label="نیترو">N₂O</button>
 </div>
 <div id="startscreen"><div class="startcard"><h1>AMIR <span>DRIVE 3D</span></h1><div class="loading-car" role="img" aria-label="نمای گرافیکی ماشین درگ بنفش آلبالویی"><div class="loading-art"><div class="roof"></div><div class="glass"></div><div class="body"></div><div class="wheel one"></div><div class="wheel two"></div><div class="lamp"></div></div></div><div class="loading-copy" id="loading-copy">در حال بارگذاری ماشین درگ بنفش…</div><div id="loading-percent">0%</div><div class="loading-track"><span id="loading-fill"></span></div><div id="loading-status" role="status" aria-live="polite" aria-hidden="true"></div></div><div class="loading-brand" aria-label="AMIR DRIVE 3D"><img src="./amir-drive-logo.svg" alt="لوگوی Amir Drive 3D"></div></div>
-<div id="mainmenu"><div class="menu-shade"></div><div class="menu-brand">AMIR <span>DRIVE 3D</span></div><div class="menu-subtitle">CITY • DRIVE • CUSTOMIZE</div><div class="menu-actions"><button class="menu-action primary" id="enter-city">ورود به شهر <span>▶</span></button><button class="menu-action" id="upgrade-car">تقویت ماشین <span>UPGRADE</span></button><button class="menu-action" id="choose-car">انتخاب ماشین <span>GARAGE</span></button></div><div id="car-picker"><div class="picker-head"><span>انتخاب ماشین</span><button class="picker-close" id="close-picker">بستن</button></div><div class="car-list"><button class="car-choice active" id="peugeot206-car"><strong>پژو ۲۰۶</strong><small>ماشین اصلی</small></button><button class="car-choice" id="camaro-car"><strong>GT Race Car</strong><small>ماشین GT</small></button><button class="car-choice" id="drag-car"><strong>Drag بنفش</strong><small>ماشین درگ</small></button></div></div><div id="upgrade-panel"><div class="upgrade-card"><div class="upgrade-head"><h2>تقویت ماشین</h2><button class="upgrade-close" id="close-upgrades">بستن</button></div><div class="upgrade-row"><label for="up-speed">سرعت نهایی</label><output id="out-speed">۰ / ۵</output><input id="up-speed" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-body">تقویت بدنه</label><output id="out-body">۰ / ۵</output><input id="up-body" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-gear">گیربکس</label><output id="out-gear">۰ / ۵</output><input id="up-gear" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-accel">شتاب</label><output id="out-accel">۰ / ۵</output><input id="up-accel" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-tires">لاستیک</label><output id="out-tires">۰ / ۵</output><input id="up-tires" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-nitro">فعال‌سازی نیترو</label><output id="out-nitro">خاموش</output><input id="up-nitro" type="range" min="0" max="1" value="1" step="1"></div><div class="upgrade-hint">سطح تقویت‌ها را تنظیم کن. با فعال‌کردن نیترو، دکمهٔ آن در بازی ظاهر می‌شود.</div></div></div><div class="menu-footer">YOUR CITY. YOUR RIDE.</div></div><div id="rotate">برای تجربه بهتر، گوشی را افقی بچرخان.</div>
+<div id="mainmenu"><div class="menu-shade"></div><div class="menu-brand">AMIR <span>DRIVE 3D</span></div><div class="menu-subtitle">CITY • DRIVE • CUSTOMIZE</div><div class="menu-actions"><button class="menu-action primary" id="enter-city">START <span>▶</span></button><button class="menu-action" id="upgrade-car">TUNING <span>UPGRADE</span></button><button class="menu-action" id="choose-car">MY CARS <span>GARAGE</span></button></div><div id="car-picker"><div class="picker-head"><span>MY CARS</span><button class="picker-close" id="close-picker">بستن</button></div><div class="car-list"><button class="car-choice active" id="peugeot206-car"><strong>پژو ۲۰۶</strong><small>ماشین اصلی</small></button><button class="car-choice" id="camaro-car"><strong>GT Race Car</strong><small>ماشین GT</small></button><button class="car-choice" id="drag-car"><strong>Drag بنفش</strong><small>ماشین درگ</small></button></div></div><div id="upgrade-panel"><div class="upgrade-card"><div class="upgrade-head"><h2>TUNING</h2><button class="upgrade-close" id="close-upgrades">بستن</button></div><div class="upgrade-row"><label for="up-speed">سرعت نهایی</label><output id="out-speed">۰ / ۵</output><input id="up-speed" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-body">تقویت بدنه</label><output id="out-body">۰ / ۵</output><input id="up-body" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-gear">گیربکس</label><output id="out-gear">۰ / ۵</output><input id="up-gear" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-accel">شتاب</label><output id="out-accel">۰ / ۵</output><input id="up-accel" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-tires">لاستیک</label><output id="out-tires">۰ / ۵</output><input id="up-tires" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-nitro">فعال‌سازی نیترو</label><output id="out-nitro">خاموش</output><input id="up-nitro" type="range" min="0" max="1" value="1" step="1"></div><div class="upgrade-hint">سطح تقویت‌ها را تنظیم کن. با فعال‌کردن نیترو، دکمهٔ آن در بازی ظاهر می‌شود.</div></div></div><div class="menu-footer">YOUR CITY. YOUR RIDE.</div></div><div id="rotate">برای تجربه بهتر، گوشی را افقی بچرخان.</div>
 
 <script type="module">
 // Wait for the persistent map cache to control this page before loading any GLB files.
@@ -411,21 +411,29 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  uploadedGarage.position.set(0,0,0);
  uploadedGarage.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;const mats=Array.isArray(object.material)?object.material:[object.material];for(const mat of mats){if(mat&&mat.name==='Wallpaper Fleur'){mat.map=null;mat.color.setHex(0x777b80);mat.needsUpdate=true;}}}});
  uploadedGarage.updateMatrixWorld(true);
- // Hide imported vertical support columns to open the dyno bay sightlines.
+ // Remove imported garage columns/support posts (including named parent groups).
  const removedGarageColumns=[];
+ const columnNamePattern=/(column|pillar|support.?post|garage.?post|post.?support|structural.?post|стойк|столб|ستون|پایه.?سقف)/i;
+ const namedColumnRoots=[];
+ uploadedGarage.traverse(object=>{
+  if(object!==uploadedGarage&&columnNamePattern.test(String(object.name||'')))namedColumnRoots.push(object);
+ });
+ for(const columnRoot of namedColumnRoots){
+  if(columnRoot.parent){removedGarageColumns.push(String(columnRoot.name||'(unnamed)'));columnRoot.parent.remove(columnRoot);}
+ }
+ uploadedGarage.updateMatrixWorld(true);
  uploadedGarage.traverse(object=>{
   if(!object.isMesh)return;
   try{
    object.updateWorldMatrix(true,false);
-   const box=safeObjectBounds(object),size=box.getSize(new THREE.Vector3());
+   const bounds=safeObjectBounds(object),size=bounds.getSize(new THREE.Vector3());
    const horizontal=Math.max(size.x,size.z);
-   const namedColumn=/(column|pillar|support.?post|garage.?post|post.?support|ستون|پایه.?سقف)/i.test(String(object.name||''));
-   const tallSlim=size.y>1.8&&horizontal<2.15&&size.y>horizontal*1.45;
-   const verticalCylinder=object.geometry?.type==='CylinderGeometry'&&size.y>1.8&&horizontal<1.65;
-   if(namedColumn||tallSlim||verticalCylinder){object.visible=false;removedGarageColumns.push(String(object.name||'(unnamed)'));}
+   const tallSlim=size.y>2.25&&horizontal<1.55&&size.y>horizontal*1.8;
+   const verticalCylinder=object.geometry?.type==='CylinderGeometry'&&size.y>2.0&&horizontal<1.15;
+   if(tallSlim||verticalCylinder){object.visible=false;removedGarageColumns.push(String(object.name||'(merged vertical support)'));}
   }catch(_){}
  });
- console.info('Garage columns hidden:',removedGarageColumns.length,removedGarageColumns.slice(0,20));
+ console.info('Garage columns removed/hidden:',removedGarageColumns.length,removedGarageColumns.slice(0,30));
  try{const garageBounds=safeObjectBounds(uploadedGarage);console.info('Uploaded garage model ready',garageBounds.getSize(new THREE.Vector3()));}
  catch(boundsError){console.warn('Uploaded garage bounds check skipped',boundsError);}
  for(const oldPart of garageGroup.children)oldPart.visible=false;
@@ -448,14 +456,30 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
   bayBox(.13,.07,8,x,7.75,-1.2,new THREE.MeshBasicMaterial({color:0xe6f3ff}));
   const light=new THREE.PointLight(0xc8e5ff,34,18,2);light.position.set(x,7.1,-1.2);dynoRoom.add(light);
  }
- const signCanvas=document.createElement('canvas');signCanvas.width=1024;signCanvas.height=256;
- const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#101720';signCtx.fillRect(0,0,1024,256);
- signCtx.fillStyle='#d9274c';signCtx.fillRect(0,0,18,256);
- signCtx.font='900 92px Arial';signCtx.fillStyle='#f3f6fa';signCtx.fillText('DYNO  /  ECU REMAP',48,158);
- signCtx.font='700 30px Arial';signCtx.fillStyle='#9eabb9';signCtx.fillText('AMIR DRIVE PERFORMANCE BAY',52,207);
- const signTexture=new THREE.CanvasTexture(signCanvas);
- const sign=new THREE.Mesh(new THREE.PlaneGeometry(8.4,2.1),new THREE.MeshBasicMaterial({map:signTexture}));
- sign.position.set(0,5.25,-11.58);dynoRoom.add(sign);
+ // Large wall-mounted dyno television with vehicle power and live-style telemetry.
+ const dynoScreenCanvas=document.createElement('canvas');dynoScreenCanvas.width=1280;dynoScreenCanvas.height=720;
+ const dynoScreenCtx=dynoScreenCanvas.getContext('2d');
+ const dynoGradient=dynoScreenCtx.createLinearGradient(0,0,1280,720);dynoGradient.addColorStop(0,'#07121d');dynoGradient.addColorStop(1,'#101b29');
+ dynoScreenCtx.fillStyle=dynoGradient;dynoScreenCtx.fillRect(0,0,1280,720);
+ dynoScreenCtx.fillStyle='#d9274c';dynoScreenCtx.fillRect(0,0,18,720);
+ dynoScreenCtx.fillStyle='#eaf3fb';dynoScreenCtx.font='900 62px Arial';dynoScreenCtx.fillText('AMIR DRIVE  |  DYNO TEST',64,94);
+ dynoScreenCtx.fillStyle='#91a6b8';dynoScreenCtx.font='700 30px Arial';dynoScreenCtx.fillText('LIVE ENGINE PERFORMANCE',66,140);
+ dynoScreenCtx.strokeStyle='#34495c';dynoScreenCtx.lineWidth=3;dynoScreenCtx.strokeRect(64,180,1150,450);
+ dynoScreenCtx.fillStyle='#d9274c';dynoScreenCtx.font='800 34px Arial';dynoScreenCtx.fillText('ENGINE POWER',110,255);
+ dynoScreenCtx.fillStyle='#ffffff';dynoScreenCtx.font='900 150px Arial';dynoScreenCtx.fillText('105',110,430);
+ dynoScreenCtx.fillStyle='#d9274c';dynoScreenCtx.font='800 48px Arial';dynoScreenCtx.fillText('HP',385,430);
+ dynoScreenCtx.fillStyle='#a9bdce';dynoScreenCtx.font='700 35px Arial';dynoScreenCtx.fillText('TORQUE',110,520);
+ dynoScreenCtx.fillStyle='#f2f6fa';dynoScreenCtx.font='900 64px Arial';dynoScreenCtx.fillText('142 Nm',110,595);
+ dynoScreenCtx.fillStyle='#a9bdce';dynoScreenCtx.font='700 35px Arial';dynoScreenCtx.fillText('ENGINE RPM',690,255);
+ dynoScreenCtx.fillStyle='#f2f6fa';dynoScreenCtx.font='900 78px Arial';dynoScreenCtx.fillText('6,200',690,355);
+ dynoScreenCtx.fillStyle='#d9274c';dynoScreenCtx.fillRect(690,400,440,18);
+ dynoScreenCtx.fillStyle='#34495c';dynoScreenCtx.fillRect(690,438,440,18);
+ dynoScreenCtx.fillStyle='#56b8f2';dynoScreenCtx.fillRect(690,438,330,18);
+ dynoScreenCtx.fillStyle='#9eabb9';dynoScreenCtx.font='700 25px Arial';dynoScreenCtx.fillText('DYNO RUN  /  VEHICLE DATA',690,535);
+ const dynoScreenTexture=new THREE.CanvasTexture(dynoScreenCanvas);dynoScreenTexture.colorSpace=THREE.SRGBColorSpace;
+ const tvFrame=new THREE.Mesh(new THREE.BoxGeometry(7.9,4.55,.22),metalMat);tvFrame.position.set(0,4.95,-11.48);dynoRoom.add(tvFrame);
+ const tvScreen=new THREE.Mesh(new THREE.PlaneGeometry(7.55,4.2),new THREE.MeshBasicMaterial({map:dynoScreenTexture,toneMapped:false}));
+ tvScreen.position.set(0,4.95,-11.345);dynoRoom.add(tvScreen);
  // Vehicle local +Z is the FRONT (the black hood is at +Z). Put the front axle on the rollers.
  // Rear axle remains on the floor at negative Z.
  bayBox(4.8,.20,3.15,0,-.015,1.38,metalMat);
