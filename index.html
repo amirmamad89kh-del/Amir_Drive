@@ -785,7 +785,6 @@ car.add(purpleModel);
 const purpleModelUrl='./drag-car.glb';
 new GLTFLoader().load(purpleModelUrl,gltf=>{
  try{
-  const diskaGltfScene=await diskaTaskPromise;
   const model=gltf.scene;
   model.updateMatrixWorld(true);
   let bounds=safeObjectBounds(model);
@@ -1034,6 +1033,7 @@ const peugeot206LoadSuccess=async gltf=>{
  peugeot206LoadDone=true;clearTimeout(peugeot206RetryTimer);clearTimeout(peugeot206FallbackTimer);
 
  try{
+ const diskaGltfScene=await diskaTaskPromise;
  const model=gltf.scene;model.updateMatrixWorld(true);
  let bounds=safeObjectBounds(model);const size=bounds.getSize(new THREE.Vector3());
  if(size.x>size.z)model.rotation.y=Math.PI/2;
