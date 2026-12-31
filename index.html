@@ -289,7 +289,8 @@ const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
 // Higher mobile render resolution with antialiasing; keep a practical cap for sustained frame rate.
-let renderScale=isMobileGPU?1.25:2.0;
+// Slightly sharper mobile output while avoiding the large GPU cost of full device-pixel rendering.
+let renderScale=isMobileGPU?1.35:2.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x273b62,0x090d18,.24));
 scene.add(new THREE.AmbientLight(0x263653,.19));
@@ -1629,7 +1630,8 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      cityRaycaster.set(origin,moveDirection);
      cityRaycaster.near=.03;
      cityRaycaster.far=travel+1.05;
-     const wallHits=cityRaycaster.intersectObject(cityMap,true);
+     // Restrict triangle tests to nearby spatial-grid candidates instead of the entire city scene.
+     const wallHits=collisionCandidates.length?cityRaycaster.intersectObjects(collisionCandidates,false):[];
      if(wallHits.some(hit=>hit.face&&hit.distance>.03&&Math.abs(hit.face.normal.y)<.58)){
       blocked=true;
       break;
