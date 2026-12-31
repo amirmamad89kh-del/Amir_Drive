@@ -1243,7 +1243,7 @@ const peugeot206LoadSuccess=async gltf=>{
  // the global bounding-box edge, which also includes bumpers and wheels.
  model.updateMatrixWorld(true);
  const rearAnchors=peugeot206RearLampWorldAnchors
-  .map(entry=>entry.object.getWorldPosition(new THREE.Vector3()))
+  .map(entry=>entry.center.clone())
   .filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)&&Number.isFinite(point.z));
  const rearLampCenter=rearAnchors.length
   ?rearAnchors.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).multiplyScalar(1/rearAnchors.length)
