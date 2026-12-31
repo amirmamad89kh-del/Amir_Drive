@@ -52,10 +52,10 @@ jobs:
           if not parser.all:
               raise SystemExit("No inline JavaScript blocks found")
           for i, script in enumerate(parser.all, 1):
-              Path(f"/tmp/game-script-{i}.js").write_text(script, encoding="utf-8")
+              Path(f"/tmp/game-script-{i}.mjs").write_text(script, encoding="utf-8")
           print(f"Extracted {len(parser.all)} inline JavaScript block(s)")
           PY
-          for f in /tmp/game-script-*.js; do node --check "$f"; done
+          for f in /tmp/game-script-*.mjs; do node --check "$f"; done
       - name: Verify required game assets
         run: |
           python3 - <<'PY'
