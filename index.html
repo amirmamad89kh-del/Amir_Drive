@@ -1586,7 +1586,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   // Buildings remain solid obstacles; low curbs are traversable.
   let blocked=false;
   const dx=nextX-car.position.x,dz=nextZ-car.position.z,travel=Math.hypot(dx,dz);
-  if(travel>.001&&cityCollisionMeshes.length){
+  if(travel>.001&&cityMapReady&&cityMap){
    const sideX=Math.cos(heading),sideZ=-Math.sin(heading);
    const collisionCandidatesSet=new Set();
    const minCellX=Math.floor((Math.min(car.position.x,nextX)-2.5)/collisionCellSize),maxCellX=Math.floor((Math.max(car.position.x,nextX)+2.5)/collisionCellSize);
@@ -1625,6 +1625,39 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      }
     }
     if(tMin<=tMax&&tMax>=0&&tMin<=1){blocked=true;break;}
+   }
+   // Fallback for merged GLB city meshes whose single bounding box spans the whole map.
+   // Cast short forward rays into the actual city geometry and accept only wall-like
+   // surfaces. This catches buildings even when the GLB contains no per-building meshes.
+   if(!blocked){
+    const wallOffsets=[-.62,0,.62];
+    const wallHeights=[.62,1.18];
+    const moveDirection=new THREE.Vector3(dx/travel,0,dz/travel);
+    const normalMatrix=new THREE.Matrix3();
+    for(const lateral of wallOffsets){
+     for(const height of wallHeights){
+      const origin=new THREE.Vector3(
+       car.position.x+Math.sin(heading)*.72+sideX*lateral,
+       car.position.y+height,
+       car.position.z+Math.cos(heading)*.72+sideZ*lateral
+      );
+      cityRaycaster.set(origin,moveDirection);
+      cityRaycaster.near=.02;
+      cityRaycaster.far=travel+1.05;
+      const wallHits=cityRaycaster.intersectObject(cityMap,true);
+      for(const hit of wallHits){
+       if(!hit.face||!hit.object?.matrixWorld)continue;
+       normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+       const wallNormal=hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+       if(Math.abs(wallNormal.y)<.58&&hit.distance>.03){
+        blocked=true;
+        break;
+       }
+      }
+      if(blocked)break;
+     }
+     if(blocked)break;
+    }
    }
    // Triangle rays remain as a secondary check for geometry with unusual bounds.
    if(!blocked){
