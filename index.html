@@ -687,7 +687,16 @@ console.info('Decorative vegetation reduced', {found:vegetationRoots.length,remo
 // deciduous tree asset hosted in the MIT-licensed GTR_Framework repository.
 // The original tree roots stay visible if the external model cannot be loaded.
 const AMIR_GREEN_TREE_URL='https://raw.githubusercontent.com/jagenjo/GTR_Framework/master/data/prefabs/tree.glb';
-const treePlacements=vegetationRoots.map(node=>{
+// Keep trees in selected green areas only. Exclude sidewalk locations using
+// triangle-level surface checks, leave some boulevard blocks completely open,
+// and maintain wider spacing to reduce draw calls without changing render quality.
+cityMap.updateMatrixWorld(true);
+const sidewalkMeshes=[];
+cityMap.traverse(obj=>{
+ if(obj.isMesh&&/(sidewalk|footpath|walkway|pedestrian_path)/i.test(String(obj.name||'')))sidewalkMeshes.push(obj);
+});
+const sidewalkRaycaster=new THREE.Raycaster();
+const treeCandidates=vegetationRoots.map(node=>{
  try{
   node.updateWorldMatrix(true,false);
   const bounds=safeObjectBounds(node),size=bounds.getSize(new THREE.Vector3());
@@ -699,6 +708,35 @@ const treePlacements=vegetationRoots.map(node=>{
   };
  }catch(error){console.warn('Could not capture old tree placement',node.name,error);return null;}
 }).filter(entry=>entry&&Number.isFinite(entry.height)&&entry.height>.35);
+const nonSidewalkTrees=treeCandidates.filter(entry=>{
+ if(!sidewalkMeshes.length)return true;
+ const origin=new THREE.Vector3(entry.position.x,entry.position.y+8,entry.position.z);
+ sidewalkRaycaster.set(origin,new THREE.Vector3(0,-1,0));
+ sidewalkRaycaster.near=0;sidewalkRaycaster.far=12;
+ return sidewalkRaycaster.intersectObjects(sidewalkMeshes,false).length===0;
+});
+const treePlacements=[];
+const treeGrid=new Map();
+for(const entry of nonSidewalkTrees){
+ const gx=Math.floor(entry.position.x/48),gz=Math.floor(entry.position.z/48);
+ // One quarter of city blocks intentionally have no replacement trees.
+ if(((gx*3+gz*5)%4+4)%4===0)continue;
+ const cellKey=gx+','+gz;
+ const cell=treeGrid.get(cellKey)||[];
+ if(cell.some(point=>Math.hypot(point.x-entry.position.x,point.z-entry.position.z)<8.5))continue;
+ // Keep roughly two out of every three eligible trees, with a little variety.
+ const stableIndex=Math.abs(Math.floor(entry.position.x*7+entry.position.z*11));
+ if(stableIndex%3===0)continue;
+ cell.push(entry.position);
+ treeGrid.set(cellKey,cell);
+ treePlacements.push(entry);
+}
+console.info('City tree density optimized', {
+ original:treeCandidates.length,
+ sidewalkExcluded:treeCandidates.length-nonSidewalkTrees.length,
+ retained:treePlacements.length,
+ emptyBoulevardBlocks:true
+});
 new GLTFLoader().load(AMIR_GREEN_TREE_URL,gltf=>{
  try{
   const treeSource=gltf.scene;
