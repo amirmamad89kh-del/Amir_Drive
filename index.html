@@ -416,11 +416,13 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  uploadedGarage.traverse(object=>{
   if(!object.isMesh)return;
   try{
+   object.updateWorldMatrix(true,false);
    const box=safeObjectBounds(object),size=box.getSize(new THREE.Vector3());
    const horizontal=Math.max(size.x,size.z);
-   const namedColumn=/(column|pillar|support.?post|garage.?post|ستون)/i.test(String(object.name||''));
-   const geometricColumn=size.y>2.25&&horizontal<1.55&&size.y>horizontal*2.0;
-   if(namedColumn||geometricColumn){object.visible=false;removedGarageColumns.push(String(object.name||'(unnamed)'));}
+   const namedColumn=/(column|pillar|support.?post|garage.?post|post.?support|ستون|پایه.?سقف)/i.test(String(object.name||''));
+   const tallSlim=size.y>1.8&&horizontal<2.15&&size.y>horizontal*1.45;
+   const verticalCylinder=object.geometry?.type==='CylinderGeometry'&&size.y>1.8&&horizontal<1.65;
+   if(namedColumn||tallSlim||verticalCylinder){object.visible=false;removedGarageColumns.push(String(object.name||'(unnamed)'));}
   }catch(_){}
  });
  console.info('Garage columns hidden:',removedGarageColumns.length,removedGarageColumns.slice(0,20));
@@ -454,22 +456,26 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  const signTexture=new THREE.CanvasTexture(signCanvas);
  const sign=new THREE.Mesh(new THREE.PlaneGeometry(8.4,2.1),new THREE.MeshBasicMaterial({map:signTexture}));
  sign.position.set(0,5.25,-11.58);dynoRoom.add(sign);
- // Front-wheel dynamometer: front axle on rollers, rear axle stays on the garage floor.
- bayBox(4.8,.20,3.15,0,-.015,-1.65,metalMat);
- bayBox(4.45,.10,2.9,0,.135,-1.65,deckMat);
- for(const z of [-2.35,-1.82]){
-  const roller=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,1.85,28),rollerMat);
+ // Vehicle local +Z is the FRONT (the black hood is at +Z). Put the front axle on the rollers.
+ // Rear axle remains on the floor at negative Z.
+ bayBox(4.8,.20,3.15,0,-.015,1.38,metalMat);
+ bayBox(4.45,.10,2.9,0,.135,1.38,deckMat);
+ for(const z of [.99,1.76]){
+  const roller=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,1.85,32),rollerMat);
   roller.rotation.z=Math.PI/2;roller.position.set(0,.235,z);dynoRoom.add(roller);
-  const ring=new THREE.Mesh(new THREE.CylinderGeometry(.205,.205,.045,28),trimMat);
-  ring.rotation.z=Math.PI/2;ring.position.set(0,.235,z-.12);dynoRoom.add(ring);
+  for(const side of [-1,1]){
+   const ring=new THREE.Mesh(new THREE.CylinderGeometry(.205,.205,.045,28),trimMat);
+   ring.rotation.z=Math.PI/2;ring.position.set(side*.91,.235,z);dynoRoom.add(ring);
+  }
  }
- for(const x of [-2.18,2.18])bayBox(.07,.06,2.85,x,.21,-1.65,trimMat);
+ for(const x of [-2.18,2.18])bayBox(.07,.06,2.85,x,.21,1.38,trimMat);
  const rampMat=new THREE.MeshStandardMaterial({color:0x202a34,metalness:.7,roughness:.4});
- for(const z of [-3.45,.12]){const ramp=bayBox(4.45,.12,.72,0,-.045,z,rampMat);ramp.rotation.x=z<0?-.08:.08;}
- // Exhaust extraction tube behind the rear bumper.
+ for(const z of [-.48,3.24]){const ramp=bayBox(4.45,.12,.72,0,-.045,z,rampMat);ramp.rotation.x=z<0?-.08:.08;}
+ // Exhaust extraction tube is behind the REAR bumper, at negative Z.
+
  const exhaustMat=new THREE.MeshStandardMaterial({color:0x89949d,metalness:.88,roughness:.24});
  const exhaustDark=new THREE.MeshStandardMaterial({color:0x171e26,metalness:.72,roughness:.34});
- const exhaustGroup=new THREE.Group();exhaustGroup.position.set(.72,.48,3.0);dynoRoom.add(exhaustGroup);
+ const exhaustGroup=new THREE.Group();exhaustGroup.position.set(.72,.48,-2.65);dynoRoom.add(exhaustGroup);
  const tailCoupler=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.62,20),exhaustDark);tailCoupler.rotation.x=Math.PI/2;tailCoupler.position.z=.28;exhaustGroup.add(tailCoupler);
  const hoseA=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1.0,20),exhaustMat);hoseA.rotation.x=-Math.PI/2;hoseA.position.set(0,.12,.92);exhaustGroup.add(hoseA);
  const hoseB=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1.35,20),exhaustMat);hoseB.rotation.z=-Math.PI/2;hoseB.position.set(0,.75,1.55);exhaustGroup.add(hoseB);
@@ -480,7 +486,8 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  const strapMat=new THREE.MeshStandardMaterial({color:0xc51f3d,metalness:.12,roughness:.72});
  const strapDarkMat=new THREE.MeshStandardMaterial({color:0x151a20,metalness:.25,roughness:.68});
  for(const side of [-1,1])for(const axle of [-1,1]){
-  const a=new THREE.Vector3(side*1.85,.29,axle*1.75),b=new THREE.Vector3(side*.82,.48,axle*1.08),delta=b.clone().sub(a);
+  const wheelZ=axle===1?1.35:-1.35;
+  const a=new THREE.Vector3(side*2.02,.29,wheelZ),b=new THREE.Vector3(side*.86,.52,wheelZ+(axle===1?-.18:.18)),delta=b.clone().sub(a);
   const strap=new THREE.Mesh(new THREE.BoxGeometry(.105,.025,delta.length()),strapMat);
   strap.position.copy(a).add(b).multiplyScalar(.5);
   strap.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),delta.clone().normalize());dynoRoom.add(strap);
@@ -489,7 +496,67 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
   const hook=new THREE.Mesh(new THREE.TorusGeometry(.11,.025,8,16),rollerMat);
   hook.position.copy(a);hook.rotation.y=Math.PI/2;dynoRoom.add(hook);
  }
- const consoleGroup=new THREE.Group();consoleGroup.position.set(3.45,0,-1.7);consoleGroup.rotation.y=-.18;dynoRoom.add(consoleGroup);
+ // Dense performance-shop fit-out: cabinets, benches, wheel racks, tool boards and diagnostic gear.
+ const cabinetMat=new THREE.MeshStandardMaterial({color:0x202a34,metalness:.68,roughness:.38});
+ const drawerMat=new THREE.MeshStandardMaterial({color:0x3a4652,metalness:.62,roughness:.42});
+ const yellowMat=new THREE.MeshStandardMaterial({color:0xe2a72e,metalness:.38,roughness:.42});
+ const screenMat=new THREE.MeshBasicMaterial({color:0x087ba7});
+ function cabinet(x,z,w=2.5,h=1.55){
+  bayBox(w,h,.72,x,h/2,z,cabinetMat);
+  for(let k=0;k<4;k++){bayBox(w*.88,.025,.025,x,h*.22+k*h*.18,z+.38,trimMat);bayBox(w*.72,.16,.035,x,h*.22+k*h*.18+.10,z+.39,drawerMat);}
+  for(const dx of [-w*.28,w*.28])bayBox(.09,.035,.045,x+dx,h*.22+.10,z+.42,metalMat);
+ }
+ cabinet(-8,-7.7,3.0,1.8);cabinet(7.8,-7.7,3.0,1.8);
+ cabinet(-8,5.8,2.8,1.7);cabinet(8,5.8,2.8,1.7);
+ // Full-height perforated tool walls with visible hand tools.
+ for(const x of [-8.0,8.0]){
+  bayBox(3.0,2.65,.12,x,3.25,-10.95,metalMat);
+  for(let row=0;row<4;row++)for(let col=0;col<9;col++){
+   const peg=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),yellowMat);peg.position.set(x-1.25+col*.31,2.25+row*.42,-10.84);dynoRoom.add(peg);
+  }
+  for(let k=0;k<7;k++){const tool=bayBox(.055,.62,.045,x-1.0+k*.32,3.45,-10.78,k%2?rollerMat:trimMat);tool.rotation.z=(k-3)*.055;}
+ }
+ // Heavy workbenches and illuminated inspection tops along both side walls.
+ for(const x of [-9.0,9.0]){
+  bayBox(1.25,.95,6.0,x,.52,-.2,cabinetMat);
+  bayBox(1.4,.10,6.1,x,1.05,-.2,deckMat);
+  for(const z of [-2.5,2.2])bayBox(1.3,.08,.10,x,.96,z,yellowMat);
+  const monitor=bayBox(.10,.88,1.15,x+(x<0?.58:-.58),1.65,-2.0,metalMat);
+  const display=bayBox(.035,.62,.88,x+(x<0?.52:-.52),1.72,-2.0,screenMat);
+ }
+ // Shelved tyres and alloy wheels on the rear wall.
+ for(let row=0;row<2;row++)for(let col=0;col<4;col++){
+  const tire=new THREE.Mesh(new THREE.TorusGeometry(.43,.16,12,28),new THREE.MeshStandardMaterial({color:0x111418,roughness:.92}));
+  tire.position.set(-5.8+col*1.05,1.0+row*1.05,-10.15);dynoRoom.add(tire);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.08,20),rollerMat);rim.rotation.x=Math.PI/2;rim.position.set(-5.8+col*1.05,1.0+row*1.05,-10.15);dynoRoom.add(rim);
+ }
+ // Hydraulic lift arms, safety-yellow floor lanes and a rolling tool trolley.
+ for(const side of [-1,1]){
+  const liftX=side*2.75;
+  bayBox(.22,.16,3.6,liftX,.08,0,yellowMat);
+  for(const z of [-1.25,1.25]){
+   const arm=bayBox(.13,.18,1.0,liftX-side*.55,.28,z,metalMat);arm.rotation.y=side*.22;
+  }
+  bayBox(.12,1.35,.12,side*10.3,.68,0,yellowMat);
+  bayBox(.75,.85,.55,side*5.4,.45,4.8,cabinetMat);
+  for(let d=0;d<3;d++)bayBox(.68,.025,.025,side*5.4,.28+d*.23,5.09,trimMat);
+ }
+ // Overhead hose reels and cable drops.
+ for(const x of [-7,-3.5,3.5,7]){
+  const reel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,24),metalMat);reel.rotation.x=Math.PI/2;reel.position.set(x,7.25,2.4);dynoRoom.add(reel);
+  const cable=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.2,10),trimMat);cable.position.set(x,6.55,2.4);dynoRoom.add(cable);
+ }
+ // ECU remap workstation with dual screens and a diagnostic laptop.
+ const workDesk=bayBox(2.6,.14,1.0,0,1.05,-9.85,deckMat);
+ bayBox(2.4,.9,.12,0,1.52,-10.28,cabinetMat);
+ for(const x of [-.62,.62]){
+  bayBox(.88,.58,.045,x,1.75,-10.18,screenMat);
+  bayBox(.92,.07,.08,x,1.43,-10.14,metalMat);
+ }
+ bayBox(.48,.045,.32,0,1.17,-9.72,metalMat);
+ // Extra branded floor markings make the work zones read as a real tuning studio.
+ for(const x of [-10.7,10.7])for(let z=-8;z<=8;z+=1.1)bayBox(.10,.012,.55,x,-.055,z,yellowMat);
+ const consoleGroup=new THREE.Group();consoleGroup.position.set(3.45,0,1.0);consoleGroup.rotation.y=-.18;dynoRoom.add(consoleGroup);
  const consoleBody=new THREE.Mesh(new THREE.BoxGeometry(.85,1.35,.62),metalMat);consoleBody.position.y=.68;consoleGroup.add(consoleBody);
  const consoleScreen=new THREE.Mesh(new THREE.PlaneGeometry(.68,.48),new THREE.MeshBasicMaterial({color:0x0b5d82}));
  consoleScreen.position.set(0,1.02,.316);consoleGroup.add(consoleScreen);
