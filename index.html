@@ -376,6 +376,9 @@ const city=new THREE.Group();scene.add(city);city.visible=false;
 // Static city collision bounds used by every selectable vehicle.
 const cityColliders=[];
 const cityCollisionMeshes=[];
+const cityCollisionGrid=new Map();
+const collisionCellSize=32;
+const collisionCellKey=(x,z)=>x+','+z;
 const cityRaycaster=new THREE.Raycaster();
 const garageGroup=new THREE.Group();scene.add(garageGroup);
 const garageFloorGeometry=new THREE.PlaneGeometry(90,90);
@@ -390,7 +393,7 @@ const garageFloor=new THREE.Mesh(garageFloorGeometry,garageFloorMaterial);garage
 let garageReflectionBusy=false,garageReflectionFrame=0;
 garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
  if(garageReflectionBusy||!garageGroup.visible)return;
- if(isMobileGPU&&(++garageReflectionFrame%3)!==0)return;
+ if(isMobileGPU&&(++garageReflectionFrame%5)!==0)return;
  garageReflectionBusy=true;
  const oldVisible=garageFloor.visible,oldTarget=activeRenderer.getRenderTarget(),oldXr=activeRenderer.xr.enabled,oldShadow=activeRenderer.shadowMap.autoUpdate;
  try{
@@ -604,7 +607,24 @@ cityMap.traverse(obj=>{
  if(size.y<.28||size.x<.18||size.z<.18||size.x>100||size.z>100)return;
  cityCollisionMeshes.push(obj);
 });
-console.info('City building collision meshes ready',cityCollisionMeshes.length);
+// Build a static spatial grid once so each frame tests only nearby building meshes.
+cityCollisionGrid.clear();
+for(const mesh of cityCollisionMeshes){
+ try{
+  mesh.updateWorldMatrix(true,false);
+  const bounds=safeObjectBounds(mesh);
+  const minX=Math.floor(bounds.min.x/collisionCellSize),maxX=Math.floor(bounds.max.x/collisionCellSize);
+  const minZ=Math.floor(bounds.min.z/collisionCellSize),maxZ=Math.floor(bounds.max.z/collisionCellSize);
+  if((maxX-minX+1)*(maxZ-minZ+1)>256)continue;
+  for(let gx=minX;gx<=maxX;gx++)for(let gz=minZ;gz<=maxZ;gz++){
+   const key=collisionCellKey(gx,gz);
+   let bucket=cityCollisionGrid.get(key);
+   if(!bucket){bucket=[];cityCollisionGrid.set(key,bucket);}
+   bucket.push(mesh);
+  }
+ }catch(gridError){console.warn('Skipping collision-grid entry',mesh.name,gridError);}
+}
+console.info('City building collision meshes ready',cityCollisionMeshes.length,'spatial cells',cityCollisionGrid.size);
 city.add(cityMap);
  cityMapReady=true;
  console.info('Downtown map loaded',{dimensions:dims.toArray(),scale:mapScale});
@@ -1482,7 +1502,7 @@ renderer.domElement.addEventListener('lostpointercapture',stopCameraDrag);
 function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
 let shadowRefreshFrame=0,suspensionSampleFrame=0;
-function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);if(++shadowRefreshFrame%3===0)sun.shadow.needsUpdate=true;
+function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);if(++shadowRefreshFrame%4===0)sun.shadow.needsUpdate=true;
  if(isMobileGPU){qualityFrames++;if(qualityFrames>=90){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<30)nextScale=2.625;else if(fps>54)nextScale=2.625;if(nextScale!==renderScale){renderScale=Number(nextScale.toFixed(2));resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
  if(started){
   const driveEnabled=(gearMode==='D'||gearMode==='R');
@@ -1527,6 +1547,14 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   const dx=nextX-car.position.x,dz=nextZ-car.position.z,travel=Math.hypot(dx,dz);
   if(travel>.001&&cityCollisionMeshes.length){
    const sideX=Math.cos(heading),sideZ=-Math.sin(heading);
+   const collisionCandidatesSet=new Set();
+   const minCellX=Math.floor((Math.min(car.position.x,nextX)-2.5)/collisionCellSize),maxCellX=Math.floor((Math.max(car.position.x,nextX)+2.5)/collisionCellSize);
+   const minCellZ=Math.floor((Math.min(car.position.z,nextZ)-2.5)/collisionCellSize),maxCellZ=Math.floor((Math.max(car.position.z,nextZ)+2.5)/collisionCellSize);
+   for(let gx=minCellX;gx<=maxCellX;gx++)for(let gz=minCellZ;gz<=maxCellZ;gz++){
+    const bucket=cityCollisionGrid.get(collisionCellKey(gx,gz));
+    if(bucket)for(const mesh of bucket)collisionCandidatesSet.add(mesh);
+   }
+   const collisionCandidates=[...collisionCandidatesSet];
    const lateralOffsets=[0,.72,-.72];
    const heights=[.45,1.08];
    const moveDirection=new THREE.Vector3(dx/travel,0,dz/travel);
@@ -1534,7 +1562,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
     for(const height of heights){
      const origin=new THREE.Vector3(car.position.x+sideX*lateral,car.position.y+height,car.position.z+sideZ*lateral);
      cityRaycaster.set(origin,moveDirection);cityRaycaster.near=0;cityRaycaster.far=travel+.65;
-     const hits=cityRaycaster.intersectObjects(cityCollisionMeshes,false);
+     const hits=cityRaycaster.intersectObjects(collisionCandidates,false);
      if(hits.length&&hits[0].distance>.08){blocked=true;break;}
     }
     if(blocked)break;
