@@ -240,7 +240,7 @@ GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
  const label=assetLabel(url);
  setLoadingStatus('در حال دریافت '+label+'…');
  let settled=false;
- const assetTimeout=setTimeout(()=>finish(false,new Error('Timeout: '+String(url))),String(url).includes('3d-city-downtown')?120000:60000);
+ const assetTimeout=setTimeout(()=>finish(false,new Error('Timeout: '+String(url))),(String(url).includes('3d-city-downtown')||String(url).includes('garage/car.gltf'))?120000:60000);
  const finish=(ok,value)=>{
   if(settled)return;settled=true;clearTimeout(assetTimeout);
   if(ok){
