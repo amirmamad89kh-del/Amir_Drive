@@ -287,9 +287,9 @@ scene.background=new THREE.Color(0x050914);scene.fog=new THREE.Fog(0x101a2b,95,1
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
+const renderer=new THREE.WebGLRenderer({antialias:!isMobileGPU,powerPreference:'high-performance',precision:'highp'});
 // Restore crisp rendering on mobile: 2x backing resolution, capped by the device's native pixel ratio.
-let renderScale=isMobileGPU?2.0:2.0;
+let renderScale=isMobileGPU?1.25:2.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x273b62,0x090d18,.24));
 scene.add(new THREE.AmbientLight(0x263653,.19));
@@ -388,7 +388,7 @@ const collisionCellKey=(x,z)=>x+','+z;
 const cityRaycaster=new THREE.Raycaster();
 const garageGroup=new THREE.Group();scene.add(garageGroup);
 const garageFloorGeometry=new THREE.PlaneGeometry(90,90);
-const garageReflectionTarget=new THREE.WebGLRenderTarget(isMobileGPU?256:1024,isMobileGPU?256:1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,generateMipmaps:!isMobileGPU});
+const garageReflectionTarget=new THREE.WebGLRenderTarget(isMobileGPU?128:1024,isMobileGPU?128:1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,generateMipmaps:!isMobileGPU});
 garageReflectionTarget.texture.generateMipmaps=!isMobileGPU;garageReflectionTarget.texture.minFilter=isMobileGPU?THREE.LinearFilter:THREE.LinearMipmapLinearFilter;
 const garageFloorMaterial=new THREE.ShaderMaterial({
  uniforms:{tReflection:{value:garageReflectionTarget.texture},baseColor:{value:new THREE.Color(0xbfc5cb)},reflectivity:{value:.62}},
@@ -399,7 +399,7 @@ const garageFloor=new THREE.Mesh(garageFloorGeometry,garageFloorMaterial);garage
 let garageReflectionBusy=false,garageReflectionFrame=0;
 garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
  if(garageReflectionBusy||!garageGroup.visible)return;
- if(isMobileGPU&&(++garageReflectionFrame%12)!==0)return;
+ if(isMobileGPU&&(++garageReflectionFrame%30)!==0)return;
  garageReflectionBusy=true;
  const oldVisible=garageFloor.visible,oldTarget=activeRenderer.getRenderTarget(),oldXr=activeRenderer.xr.enabled,oldShadow=activeRenderer.shadowMap.autoUpdate;
  try{
@@ -1548,8 +1548,8 @@ renderer.domElement.addEventListener('pointercancel',stopCameraDrag);
 renderer.domElement.addEventListener('lostpointercapture',stopCameraDrag);
 function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
-let shadowRefreshFrame=0,suspensionSampleFrame=0;
-function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);if(++shadowRefreshFrame%(isMobileGPU?8:4)===0)sun.shadow.needsUpdate=true;
+let suspensionSampleFrame=0;
+function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);
  if(started){
   const driveEnabled=(gearMode==='D'||gearMode==='R');
   const requestedDirection=gearMode==='R'?-1:1;
@@ -1754,12 +1754,6 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    for(const pivot of rear){pivot.rotation.y=0;pivot.updateMatrix();}
    for(const pivot of [...front,...rear])if(pivot.userData.rollPivot)pivot.userData.rollPivot.rotation.x+=wheelSpin;
   }
-  // Track the car with a tighter directional-shadow frustum for cleaner, softer shadows.
-  sun.position.set(car.position.x-55,17,car.position.z+48);
-  sun.target.position.set(car.position.x,0,car.position.z);
-  sun.target.updateMatrixWorld();
-  sun.shadow.camera.position.copy(sun.position);sun.shadow.camera.lookAt(car.position.x,0,car.position.z);
-  sun.shadow.camera.updateProjectionMatrix();
   
   updatePeugeot206RearLights();
   score+=speed*dt*.04;document.querySelector('#nitro').classList.toggle('active',nitroActive);speedEl.textContent=Math.round(speed).toLocaleString('fa-IR');scoreEl.textContent=Math.floor(score).toLocaleString('fa-IR');const lower=[0,60,90,120,190][Math.max(0,autoGear-1)];
@@ -1809,7 +1803,7 @@ const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promis
   catch(vehicleMaterialError){console.error(vehicleName+' premium-material pass skipped',vehicleMaterialError,vehicleMaterialError?.stack);}
  }
  // City material processing is isolated from vehicle loading as well.
- try{city.traverse(object=>{if(object?.isMesh){object.receiveShadow=true;object.castShadow=true;if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];for(const material of materials){material.needsUpdate=true;}}}});}
+ try{city.traverse(object=>{if(object?.isMesh){object.receiveShadow=false;object.castShadow=false;if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];for(const material of materials){material.needsUpdate=true;}}}});}
  catch(cityMaterialError){console.error('City post-processing skipped',cityMaterialError,cityMaterialError?.stack);}
 
 const failedAssets=assetResults.map((result,index)=>result.status==='rejected'?amirAssetTasks[index].url:null).filter(Boolean);
