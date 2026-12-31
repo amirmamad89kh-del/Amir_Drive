@@ -48,7 +48,7 @@ button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filt
 
 #startscreen{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background-color:#05070b;background-image:url('./file_000000009a74920a900b14755d9130e4.png');background-position:center center;background-size:cover;background-repeat:no-repeat;text-align:center;padding:12px 12px max(5vh,24px)}
 #startscreen:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#02050a44 0%,#02050a22 42%,#02050ad9 100%)}
-#startscreen:after{content:'AMIR DRIVE 3D';position:absolute;top:max(16px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));z-index:2;color:#fff;font:900 italic clamp(15px,2.2vw,23px)/1.2 system-ui,'Segoe UI',Tahoma,sans-serif;letter-spacing:1px;text-shadow:0 2px 5px #000,0 0 14px #000;direction:ltr;pointer-events:none}
+#startscreen:after{content:'';position:absolute;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:2;width:clamp(54px,8vw,82px);height:clamp(54px,8vw,82px);background:url('./app-icon.jpg') center/contain no-repeat;filter:drop-shadow(0 3px 8px #000b);pointer-events:none}
 .startcard{position:relative;width:min(86vw,560px);padding:16px;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;backdrop-filter:none}
 .startcard h1,.loading-car,.loading-copy{display:none!important}
 .loading-track{position:relative;height:16px;border-radius:20px;background:linear-gradient(180deg,#06101c,#102b43);border:1px solid #7edcffcc;overflow:hidden;margin:0 auto 9px;width:min(86%,500px);box-shadow:0 5px 22px #000c,0 0 14px #008cff66,inset 0 1px 4px #000}
@@ -224,7 +224,7 @@ GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
    const pct=Math.min(95,15+80*amirAssetsCompleted/total);
    const fill=document.querySelector('#loading-fill'),percent=document.querySelector('#loading-percent');
    if(fill)fill.style.width=pct+'%';
-   if(percent)percent.textContent=Math.floor(pct).toLocaleString('fa-IR')+'٪';
+   if(percent)percent.textContent=Math.floor(pct)+'%';
    setLoadingStatus('بارگذاری '+label+' انجام شد؛ '+amirAssetsCompleted+' از '+total+' فایل آماده است.');
    resolveTask(value);
   }else{
