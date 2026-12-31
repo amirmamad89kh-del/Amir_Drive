@@ -1066,10 +1066,14 @@ const peugeot206Wheels=[];const peugeot206FrontWheels=[];const peugeot206RearWhe
 const peugeot206Url='./peugeot-206.glb';
 const peugeot206RawUrl='https://raw.githubusercontent.com/amirmamad89kh-del/Amir_Drive/main/peugeot-206.glb';
 const peugeot206Loader=new GLTFLoader();
-let peugeot206LoadDone=false,peugeot206FallbackStarted=false;
+let peugeot206LoadDone=false,peugeot206FallbackStarted=false,peugeot206FallbackTimer=null;
+let resolvePeugeot206Task,rejectPeugeot206Task;
+const peugeot206TaskPromise=new Promise((resolve,reject)=>{resolvePeugeot206Task=resolve;rejectPeugeot206Task=reject;});
+peugeot206TaskPromise.catch(()=>{});
+amirAssetTasks.push({url:peugeot206Url,promise:peugeot206TaskPromise});
 const peugeot206LoadSuccess=gltf=>{
  if(peugeot206LoadDone)return;
- peugeot206LoadDone=true;clearTimeout(peugeot206RetryTimer);
+ peugeot206LoadDone=true;clearTimeout(peugeot206RetryTimer);clearTimeout(peugeot206FallbackTimer);
 
  try{
  const model=gltf.scene;model.updateMatrixWorld(true);
@@ -1322,24 +1326,26 @@ const peugeot206LoadSuccess=gltf=>{
    setLoadingStatus('خطای واقعی پردازش پژو ۲۰۶: '+(fallbackError?.message||processError?.message||'نامشخص'));
   }
  }
+ if(peugeot206Ready)resolvePeugeot206Task(gltf);else rejectPeugeot206Task(new Error('Peugeot 206 model could not be processed'));
 };
 const peugeot206LoadFailure=error=>{
  if(peugeot206LoadDone||peugeot206FallbackStarted)return;
  peugeot206FallbackStarted=true;clearTimeout(peugeot206RetryTimer);
+ peugeot206FallbackTimer=setTimeout(()=>{if(peugeot206LoadDone)return;peugeot206LoadDone=true;peugeot206Ready=false;peugeot206Model.visible=false;const timeoutError=new Error('Peugeot 206 mirror download timed out');rejectPeugeot206Task(timeoutError);setLoadingStatus('دریافت پژو ۲۰۶ از مسیرهای جایگزین هم زمان‌بر شد؛ سایر بخش‌ها ادامه می‌دهند.');console.error(timeoutError);},90000);
  console.warn('Retrying Peugeot 206 from the raw asset host',error);
  setLoadingStatus('دریافت مدل ۲۰۶ از مسیر جایگزین…');
  peugeot206Loader.load(peugeot206RawUrl,peugeot206LoadSuccess,progress=>{
-  if(progress.total>0)setLoadingStatus('دریافت پژو ۲۰۶: '+Math.round(progress.loaded/progress.total*100)+'٪');
+  if(progress.total>0)setLoadingStatus('دریافت پژو ۲۰۶: '+Math.min(100,Math.max(0,Math.round(progress.loaded/progress.total*100)))+'٪');
  },fallbackError=>{
   if(peugeot206LoadDone)return;
   console.warn('Raw GitHub mirror failed; trying CDN mirror',fallbackError);
   setLoadingStatus('مسیر دوم پاسخ نداد؛ در حال دریافت پژو ۲۰۶ از آینه سوم…');
   const peugeot206CdnUrl='https://cdn.jsdelivr.net/gh/amirmamad89kh-del/Amir_Drive@main/peugeot-206.glb';
   peugeot206Loader.load(peugeot206CdnUrl,peugeot206LoadSuccess,progress=>{
-   if(progress.total>0)setLoadingStatus('دریافت پژو ۲۰۶ از آینه سوم: '+Math.round(progress.loaded/progress.total*100)+'٪');
+   if(progress.total>0)setLoadingStatus('دریافت پژو ۲۰۶ از آینه سوم: '+Math.min(100,Math.max(0,Math.round(progress.loaded/progress.total*100)))+'٪');
   },cdnError=>{
    if(peugeot206LoadDone)return;
-   peugeot206LoadDone=true;peugeot206Ready=false;peugeot206Model.visible=false;
+   peugeot206LoadDone=true;clearTimeout(peugeot206FallbackTimer);peugeot206Ready=false;peugeot206Model.visible=false;rejectPeugeot206Task(cdnError);
    let warning=document.getElementById('car-load-notice');
    if(!warning){warning=document.createElement('div');warning.id='car-load-notice';warning.style.cssText='position:fixed;top:52px;left:12px;z-index:9999;background:#8b1028;color:white;padding:10px;border-radius:8px;font:12px Tahoma';document.body.appendChild(warning);}
    const detail=cdnError?.message||fallbackError?.message||error?.message||'خطای دریافت فایل';
@@ -1352,7 +1358,7 @@ const peugeot206RetryTimer=setTimeout(()=>{
  if(!peugeot206LoadDone&&!peugeot206FallbackStarted)peugeot206LoadFailure(new Error('پاسخی از مسیر اصلی دریافت نشد'));
 },12000);
 peugeot206Loader.load(peugeot206Url,peugeot206LoadSuccess,progress=>{
- if(progress.total>0)setLoadingStatus('دریافت پژو ۲۰۶: '+Math.round(progress.loaded/progress.total*100)+'٪');
+ if(progress.total>0)setLoadingStatus('دریافت پژو ۲۰۶: '+Math.min(100,Math.max(0,Math.round(progress.loaded/progress.total*100)))+'٪');
 },peugeot206LoadFailure);
 car.position.set(0,0,0);
 // City traffic vehicles temporarily disabled; they will be reintroduced after redesign.
