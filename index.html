@@ -561,10 +561,10 @@ console.info('Decorative vegetation reduced', {found:vegetationRoots.length,remo
   bump.castShadow=true;bump.receiveShadow=true;cityMap.add(bump);speedBumpsPlaced++;
  }
  console.info('Yellow-black speed bumps placed near crossroads / roads', {roadMeshes:speedBumpMeshes.length,crossroadCandidates:bumpPlacements.length,placed:speedBumpsPlaced});
- const cityProceduralNoise=noiseTexture(2048,true,'micro');
+ const cityProceduralNoise=noiseTexture(isMobileGPU?1024:2048,true,'micro');
  cityMap.traverse(obj=>{
   if(obj.isMesh){
-   obj.castShadow=true;obj.receiveShadow=true;obj.frustumCulled=true;
+   obj.castShadow=!isMobileGPU;obj.receiveShadow=!isMobileGPU;obj.frustumCulled=true;
    if(obj.material){
     const roadLike=/(road|street|asphalt|pavement|sidewalk|driveway)/i.test(String(obj.name||''));
     const upgradeCityMaterial=material=>{
@@ -1509,8 +1509,6 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      const hits=cityRaycaster.intersectObjects(cityCollisionMeshes,false);
      if(hits.length&&hits[0].distance>.08){blocked=true;break;}
     }
-    if(blocked)break;
-   }
     if(blocked)break;
    }
   }
