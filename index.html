@@ -1238,7 +1238,12 @@ const peugeot206LoadSuccess=async gltf=>{
  const highBrakeMaterial=new THREE.MeshStandardMaterial({color:0xff2638,emissive:0xff1020,emissiveIntensity:.08,transparent:true,opacity:.48,roughness:.22,metalness:.02,depthWrite:false});
  peugeot206HighBrakeLamp=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.30,finalDims.x*.19),.035,.018),highBrakeMaterial);
  peugeot206HighBrakeLamp.name='206_HIGH_MOUNTED_BRAKE_LAMP';
- peugeot206HighBrakeLamp.position.set(0,minY+finalDims.y*.76,finalBounds.min.z+.075);
+ // Convert the rear-hatch anchor from world-aligned bounds into the GLB group's local space.
+ // This keeps the third brake lamp attached even when the imported model is rotated.
+ model.updateMatrixWorld(true);
+ const highLampWorldAnchor=new THREE.Vector3(finalBounds.getCenter(new THREE.Vector3()).x,minY+finalDims.y*.76,finalBounds.min.z+.012);
+ peugeot206HighBrakeLamp.position.copy(model.worldToLocal(highLampWorldAnchor));
+ peugeot206HighBrakeLamp.position.z-=.018;
  model.add(peugeot206HighBrakeLamp);
  updatePeugeot206RearLights();
  // Keep fender shells as opaque, depth-tested exterior panels.
