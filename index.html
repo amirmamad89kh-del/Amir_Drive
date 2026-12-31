@@ -288,8 +288,8 @@ const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
-// Render at a sharper native-like scale while avoiding excessive supersampling on phones.
-let renderScale=isMobileGPU?1.5:1.8;
+// Restore crisp rendering on mobile: 2x backing resolution, capped by the device's native pixel ratio.
+let renderScale=isMobileGPU?2.0:2.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x273b62,0x090d18,.24));
 scene.add(new THREE.AmbientLight(0x263653,.19));
