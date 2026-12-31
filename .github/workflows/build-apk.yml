@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           mkdir -p app/src/main/java/com/amir/drive app/src/main/assets app/src/main/res/drawable-nodpi
           printf 'android.useAndroidX=true\nandroid.enableJetifier=true\n' > gradle.properties
-          cp index.html three-bundle.js *.glb app/src/main/assets/
+          cp index.html three-bundle.js app-icon.jpg *.glb app/src/main/assets/
           cp -a garage app/src/main/assets/garage
           cp file_00000000e4f8920a894ab84d7773f5c2.png app/src/main/res/drawable-nodpi/app_icon.png
           cp app-icon.jpg app/src/main/assets/app-icon.jpg
