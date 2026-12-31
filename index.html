@@ -473,7 +473,56 @@ const vegetationRoots=vegetationNodes.filter(node=>!vegetationNodes.some(other=>
 const vegetationToRemove=vegetationRoots.filter((node,index)=>index%2===1);
 for(const node of vegetationToRemove){if(node.parent)node.parent.remove(node);}
 console.info('Decorative vegetation reduced', {found:vegetationRoots.length,removed:vegetationToRemove.length,remaining:vegetationRoots.length-vegetationToRemove.length});
-const cityProceduralNoise=noiseTexture(2048,true,'micro');
+// Procedurally add a varied set of compact, yellow-and-black speed bumps
+ // to suitable named road meshes. Their raised geometry is also sampled by the
+ // wheel-contact suspension raycasts below.
+ const speedBumpCanvas=document.createElement('canvas');
+ speedBumpCanvas.width=512;speedBumpCanvas.height=128;
+ const speedBumpCtx=speedBumpCanvas.getContext('2d');
+ speedBumpCtx.fillStyle='#f4c51d';speedBumpCtx.fillRect(0,0,512,128);
+ let bumpSeed=24681357;
+ const bumpRandom=()=>{bumpSeed=(bumpSeed*1664525+1013904223)>>>0;return bumpSeed/4294967296;};
+ for(let dot=0;dot<2600;dot++){
+  const radius=.45+bumpRandom()*.8;
+  speedBumpCtx.fillStyle='rgba(12,14,16,'+(.72+bumpRandom()*.25)+')';
+  speedBumpCtx.beginPath();speedBumpCtx.arc(bumpRandom()*512,bumpRandom()*128,radius,0,Math.PI*2);speedBumpCtx.fill();
+ }
+ const speedBumpTexture=new THREE.CanvasTexture(speedBumpCanvas);
+ speedBumpTexture.colorSpace=THREE.SRGBColorSpace;
+ speedBumpTexture.wrapS=speedBumpTexture.wrapT=THREE.ClampToEdgeWrapping;
+ speedBumpTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
+ const speedBumpMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:speedBumpTexture,roughness:.92});
+ const speedBumpMeshes=[];
+ cityMap.traverse(obj=>{
+  if(!obj.isMesh||!/(road|street|asphalt|driveway)/i.test(String(obj.name||'')))return;
+  try{
+   const b=safeObjectBounds(obj),d=b.getSize(new THREE.Vector3());
+   if(d.x>8&&d.z>=2.8&&d.z<=24&&d.x<360)speedBumpMeshes.push({mesh:obj,bounds:b,axis:'x'});
+   else if(d.z>8&&d.x>=2.8&&d.x<=24&&d.z<360)speedBumpMeshes.push({mesh:obj,bounds:b,axis:'z'});
+  }catch(_){}
+ });
+ let speedBumpsPlaced=0;
+ for(let n=0;n<Math.min(34,speedBumpMeshes.length*2);n++){
+  if(!speedBumpMeshes.length)break;
+  const entry=speedBumpMeshes[Math.floor(bumpRandom()*speedBumpMeshes.length)];
+  const b=entry.bounds;
+  const along=entry.axis==='x'?THREE.MathUtils.lerp(b.min.x,b.max.x,.12+bumpRandom()*.76):THREE.MathUtils.lerp(b.min.z,b.max.z,.12+bumpRandom()*.76);
+  const across=entry.axis==='x'?(b.min.z+b.max.z)*.5:(b.min.x+b.max.x)*.5;
+  const rayOrigin=entry.axis==='x'?new THREE.Vector3(along,b.max.y+8,across):new THREE.Vector3(across,b.max.y+8,along);
+  cityRaycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));cityRaycaster.near=0;cityRaycaster.far=30;
+  const hit=cityRaycaster.intersectObject(entry.mesh,false)[0];
+  if(!hit||hit.face?.normal?.y<.72)continue;
+  const crossWidth=THREE.MathUtils.clamp(entry.axis==='x'?b.size().z*.76:b.size().x*.76,2.8,5.2);
+  const acrossLength=THREE.MathUtils.clamp(2.5+bumpRandom()*1.1,2.5,3.6);
+  const bump=new THREE.Mesh(new THREE.BoxGeometry(entry.axis==='x'?crossWidth:.62,.12,entry.axis==='x'?.62:crossWidth),speedBumpMaterial);
+  bump.name='AMIR_RANDOM_YELLOW_BLACK_SPEED_BUMP';
+  bump.position.set(hit.point.x,hit.point.y+.06,hit.point.z);
+  bump.rotation.y=entry.axis==='x'?0:Math.PI/2;
+  bump.castShadow=true;bump.receiveShadow=true;
+  cityMap.add(bump);speedBumpsPlaced++;
+ }
+ console.info('Random yellow-black speed bumps placed',speedBumpsPlaced);
+ const cityProceduralNoise=noiseTexture(2048,true,'micro');
  cityMap.traverse(obj=>{
   if(obj.isMesh){
    obj.castShadow=true;obj.receiveShadow=true;obj.frustumCulled=true;
@@ -1394,7 +1443,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
     wheelContacts.push({pivot,surfaceDelta:THREE.MathUtils.clamp(surfaceY-(-.16),-.04,.32)});
    }
    const meanHeight=wheelContacts.reduce((sum,c)=>sum+c.surfaceDelta,0)/wheelContacts.length;
-   const bodyTarget=THREE.MathUtils.clamp(meanHeight,0,.24);
+   const bodyTarget=THREE.MathUtils.clamp(meanHeight,0,.34);
    car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,bodyTarget,13,dt);
    car.position.y=car.userData.suspensionY;
    const frontHeight=(wheelContacts[0].surfaceDelta+wheelContacts[1].surfaceDelta)*.5;
@@ -1408,7 +1457,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    for(const contact of wheelContacts){
     const baseY=contact.pivot.userData.suspensionBaseY??contact.pivot.position.y;
     contact.pivot.userData.suspensionBaseY=baseY;
-    const travel=THREE.MathUtils.clamp(contact.surfaceDelta-car.userData.suspensionY,-.16,.16);
+    const travel=THREE.MathUtils.clamp(contact.surfaceDelta-car.userData.suspensionY,-.22,.22);
     contact.pivot.position.y=THREE.MathUtils.damp(contact.pivot.position.y,baseY+travel,18,dt);
    }
   }else{
