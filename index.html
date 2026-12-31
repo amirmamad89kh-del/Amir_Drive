@@ -1152,17 +1152,17 @@ new GLTFLoader().load(peugeot206Url,gltf=>{
     material.emissiveIntensity=0;
    }
    else if(isHeadLightGlass){
-    // Clear outer lens: keep the detailed reflector and bulb meshes visible behind it.
-    material.color?.set(0xffffff);material.transparent=true;material.opacity=.10;
-    material.roughness=.012;material.metalness=0;material.envMapIntensity=2.8;
+    // Natural clear lens: retain the original lens texture and reflector visibility.
+    material.color?.set(0xf4f6f7);material.transparent=true;material.opacity=.24;
+    material.roughness=.085;material.metalness=0;material.envMapIntensity=1.15;
     material.depthWrite=false;material.side=THREE.DoubleSide;
    }
    else if(isHeadLight){
-    // Preserve the GLB's original lamp textures and reflector detail.
-    material.color?.set(0xffffff);
+    // Reduce the artificial white glare while preserving original reflector and bulb maps.
+    material.color?.set(0xf0f1ef);
     if(material.emissive)material.emissive.set(0x000000);
-    material.emissiveIntensity=0;material.roughness=.075;
-    material.metalness=.42;material.envMapIntensity=2.8;
+    material.emissiveIntensity=0;material.roughness=.19;
+    material.metalness=.24;material.envMapIntensity=1.2;
    }
    else if(isRearLamp){
     // Tint only the rear lamp housing/lens, never the front headlamps.
@@ -1193,12 +1193,18 @@ new GLTFLoader().load(peugeot206Url,gltf=>{
    if(!part.isMesh)return;
    part.visible=true;part.frustumCulled=false;
    if(/body__prim_env_4_spec/i.test(String(part.name||''))){
-    const makePaint=()=>new THREE.MeshStandardMaterial({
-     color:0x858a90,metalness:.62,roughness:.24,
-     side:THREE.FrontSide,transparent:false,opacity:1,
-     depthTest:true,depthWrite:true
-    });
-    part.material=Array.isArray(part.material)?part.material.map(()=>makePaint()):makePaint();
+    // Match the exact metallic graphite paint and clearcoat used on the main body.
+    const matchBodyPaint=material=>{
+     if(!material)return material;
+     const paint=material.clone();
+     paint.color?.set(0x858a90);paint.metalness=.78;paint.roughness=.14;
+     paint.envMapIntensity=2.1;
+     if('clearcoat' in paint){paint.clearcoat=.96;paint.clearcoatRoughness=.09;}
+     paint.transparent=false;paint.opacity=1;paint.depthTest=true;paint.depthWrite=true;
+     paint.side=THREE.DoubleSide;paint.needsUpdate=true;
+     return paint;
+    };
+    part.material=Array.isArray(part.material)?part.material.map(matchBodyPaint):matchBodyPaint(part.material);
     part.renderOrder=0;part.visible=true;part.frustumCulled=false;
     fenderSurfaceCount++;
    }
