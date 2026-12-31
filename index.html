@@ -667,8 +667,8 @@ const trafficRoots=trafficNodes.filter(node=>!trafficNodes.some(other=>other!==n
 for(const node of trafficRoots){if(node.parent)node.parent.remove(node);}
 console.info('City traffic vehicle roots removed',trafficRoots.length);
 
-// Reduce decorative vegetation load by removing every second individually named
-// tree/plant root. Buildings, roads, street furniture and the playable car remain.
+// Remove every original vegetation root from the city scene. Keep only placement
+// coordinates so the old tree models are not retained as visible fallbacks.
 const vegetationToken=/(^|[_ .-])(tree|trees|pine|palm|oak|birch|spruce|fir|bush|shrub|plant)(?=$|[_ .-])/i;
 const vegetationNodes=[];
 cityMap.traverse(obj=>{
@@ -679,17 +679,6 @@ cityMap.traverse(obj=>{
  if(size.x>.15&&size.z>.15&&size.y>.35&&size.x<30&&size.z<30&&size.y<35)vegetationNodes.push(obj);
 });
 const vegetationRoots=vegetationNodes.filter(node=>!vegetationNodes.some(other=>other!==node&&other.getObjectById(node.parent?.id)));
-const vegetationToRemove=vegetationRoots.filter((node,index)=>index%2===1);
-for(const node of vegetationToRemove){if(node.parent)node.parent.remove(node);}
-console.info('Decorative vegetation reduced', {found:vegetationRoots.length,removed:vegetationToRemove.length,remaining:vegetationRoots.length-vegetationToRemove.length});
-
-// Replace the map's named tree roots with the CC0-friendly-to-use realistic
-// deciduous tree asset hosted in the MIT-licensed GTR_Framework repository.
-// The original tree roots stay visible if the external model cannot be loaded.
-const AMIR_GREEN_TREE_URL='https://raw.githubusercontent.com/jagenjo/GTR_Framework/master/data/prefabs/tree.glb';
-// Keep trees in selected green areas only. Exclude sidewalk locations using
-// triangle-level surface checks, leave some boulevard blocks completely open,
-// and maintain wider spacing to reduce draw calls without changing render quality.
 cityMap.updateMatrixWorld(true);
 const sidewalkMeshes=[];
 cityMap.traverse(obj=>{
@@ -706,8 +695,11 @@ const treeCandidates=vegetationRoots.map(node=>{
    quaternion:node.getWorldQuaternion(new THREE.Quaternion()),
    height:size.y
   };
- }catch(error){console.warn('Could not capture old tree placement',node.name,error);return null;}
+ }catch(error){console.warn('Could not capture tree placement',node.name,error);return null;}
 }).filter(entry=>entry&&Number.isFinite(entry.height)&&entry.height>.35);
+// Delete all old tree/plant roots now, not only after the replacement loads.
+for(const node of vegetationRoots){if(node.parent)node.parent.remove(node);}
+console.info('Original city vegetation removed from scene', {removed:vegetationRoots.length});
 const nonSidewalkTrees=treeCandidates.filter(entry=>{
  if(!sidewalkMeshes.length)return true;
  const origin=new THREE.Vector3(entry.position.x,entry.position.y+8,entry.position.z);
@@ -719,12 +711,10 @@ const treePlacements=[];
 const treeGrid=new Map();
 for(const entry of nonSidewalkTrees){
  const gx=Math.floor(entry.position.x/48),gz=Math.floor(entry.position.z/48);
- // One quarter of city blocks intentionally have no replacement trees.
  if(((gx*3+gz*5)%4+4)%4===0)continue;
  const cellKey=gx+','+gz;
  const cell=treeGrid.get(cellKey)||[];
  if(cell.some(point=>Math.hypot(point.x-entry.position.x,point.z-entry.position.z)<8.5))continue;
- // Keep roughly two out of every three eligible trees, with a little variety.
  const stableIndex=Math.abs(Math.floor(entry.position.x*7+entry.position.z*11));
  if(stableIndex%3===0)continue;
  cell.push(entry.position);
@@ -733,6 +723,7 @@ for(const entry of nonSidewalkTrees){
 }
 console.info('City tree density optimized', {
  original:treeCandidates.length,
+ oldTreesRemoved:vegetationRoots.length,
  sidewalkExcluded:treeCandidates.length-nonSidewalkTrees.length,
  retained:treePlacements.length,
  emptyBoulevardBlocks:true
@@ -766,8 +757,8 @@ new GLTFLoader().load(AMIR_GREEN_TREE_URL,gltf=>{
   for(const tree of replacements)cityMap.add(tree);
   cityMap.updateMatrixWorld(true);
   console.info('Natural green trees replaced successfully', {source:AMIR_GREEN_TREE_URL,placed:replacements.length});
- }catch(error){console.error('Green tree replacement setup failed; original city trees were retained where possible.',error);}
-},undefined,error=>console.error('Green tree model could not be loaded; keeping original city vegetation.',error));
+ }catch(error){console.error('Green tree replacement setup failed; original city vegetation has already been removed.',error);}
+},undefined,error=>console.error('Green tree model could not be loaded; original city vegetation remains removed.',error));
 // Build yellow-black speed bumps on road meshes, prioritising positions just before detected crossroads.
  const speedBumpCanvas=document.createElement('canvas');
  speedBumpCanvas.width=512;speedBumpCanvas.height=128;
