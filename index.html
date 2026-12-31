@@ -1849,11 +1849,50 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
     contact.pivot.position.y=THREE.MathUtils.damp(contact.pivot.position.y,baseY+travel,18,dt);
    }
   }else{
-   const suspensionTarget=(speed>12?Math.sin(performance.now()*.012+car.position.z*.09)*Math.min(.025,speed*.00009):0);
-   car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,suspensionTarget,8,dt);
-   car.position.y=car.userData.suspensionY;
-   car.rotation.x=THREE.MathUtils.damp(car.rotation.x,0,8,dt);
-   car.rotation.z=THREE.MathUtils.damp(car.rotation.z,0,8,dt);
+   // Four-corner terrain suspension for every other selectable vehicle.
+   // Sample the city surface under the vehicle's actual model bounds, then
+   // blend heave, pitch and roll with spring-like damping.
+   const activeModel=selectedCar==='camaro'?camaroModel:(selectedCar==='purple'?purpleModel:null);
+   let contacts=[];
+   if(activeModel&&cityMapReady&&cityMap){
+    activeModel.updateMatrixWorld(true);car.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(activeModel);
+    const width=Math.max(.8,bounds.max.x-bounds.min.x);
+    const length=Math.max(1.4,bounds.max.z-bounds.min.z);
+    const xInset=width*.34,zInset=length*.34;
+    const corners=[
+     [bounds.min.x+xInset,bounds.max.z-zInset],
+     [bounds.max.x-xInset,bounds.max.z-zInset],
+     [bounds.min.x+xInset,bounds.min.z+zInset],
+     [bounds.max.x-xInset,bounds.min.z+zInset]
+    ];
+    for(const [wx,wz] of corners){
+     const rayOrigin=new THREE.Vector3(wx,Math.max(3.2,bounds.max.y+2.2),wz);
+     cityRaycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));cityRaycaster.near=0;cityRaycaster.far=8;
+     const hits=cityRaycaster.intersectObject(cityMap,true);
+     const surfaceY=hits.length?hits[0].point.y:-.16;
+     contacts.push(THREE.MathUtils.clamp(surfaceY-(-.16),-.04,.32));
+    }
+   }
+   if(contacts.length===4){
+    const frontHeight=(contacts[0]+contacts[1])*.5,rearHeight=(contacts[2]+contacts[3])*.5;
+    const leftHeight=(contacts[0]+contacts[2])*.5,rightHeight=(contacts[1]+contacts[3])*.5;
+    const meanHeight=contacts.reduce((sum,v)=>sum+v,0)*.25;
+    const bodyTarget=THREE.MathUtils.clamp(meanHeight,0,.34);
+    const wheelbase=Math.max(1.4,activeModel?new THREE.Box3().setFromObject(activeModel).getSize(new THREE.Vector3()).z*.68:2.5);
+    const trackWidth=Math.max(1.1,activeModel?new THREE.Box3().setFromObject(activeModel).getSize(new THREE.Vector3()).x*.68:1.5);
+    car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,bodyTarget,13,dt);
+    car.position.y=car.userData.suspensionY-.06;
+    const pitchTarget=THREE.MathUtils.clamp((rearHeight-frontHeight)/wheelbase*.48,-.13,.13);
+    const rollTarget=THREE.MathUtils.clamp((leftHeight-rightHeight)/trackWidth*.42,-.11,.11);
+    car.rotation.x=THREE.MathUtils.damp(car.rotation.x,pitchTarget,11,dt);
+    car.rotation.z=THREE.MathUtils.damp(car.rotation.z,rollTarget,11,dt);
+   }else{
+    car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,0,8,dt);
+    car.position.y=car.userData.suspensionY;
+    car.rotation.x=THREE.MathUtils.damp(car.rotation.x,0,8,dt);
+    car.rotation.z=THREE.MathUtils.damp(car.rotation.z,0,8,dt);
+   }
   }
   if(selectedCar==='peugeot206'&&peugeot206Wheels.length){
    const wheelSpin=direction*(speed/3.6)*dt*2.9;
