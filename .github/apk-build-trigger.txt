@@ -1,1 +1,1 @@
-Rebuild APK with complete custom garage assets
+Rebuild APK after removing all red error banners
