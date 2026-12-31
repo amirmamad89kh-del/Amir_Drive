@@ -1198,7 +1198,32 @@ const peugeot206LoadSuccess=async gltf=>{
  });
  console.info('Peugeot 206 fender restore',{fenderGroupCount,fenderSurfaceCount});
  if(meshCount===0){console.error('Peugeot 206 GLB contains no meshes');peugeot206Model.visible=false;return;}
-  peugeot206Wheels.length=0;
+  // Build one centered, correctly oriented template from the uploaded Diska model.
+   // The source GLB has a large scene offset, so bake its world transform and
+   // recenter the geometry before fitting it to each of the four real wheel hubs.
+   let diskaTemplateGeometry=null,diskaTemplateSize=null;
+   try{
+    if(diskaGltfScene){
+     diskaGltfScene.updateMatrixWorld(true);
+     const sourceRim=diskaGltfScene.getObjectByName('Circle.002');
+     if(sourceRim?.isMesh&&sourceRim.geometry){
+      diskaTemplateGeometry=sourceRim.geometry.clone();
+      diskaTemplateGeometry.applyMatrix4(sourceRim.matrixWorld);
+      diskaTemplateGeometry.computeBoundingBox();
+      const sourceBox=diskaTemplateGeometry.boundingBox;
+      const sourceCenter=sourceBox.getCenter(new THREE.Vector3());
+      diskaTemplateSize=sourceBox.getSize(new THREE.Vector3());
+      diskaTemplateGeometry.translate(-sourceCenter.x,-sourceCenter.y,-sourceCenter.z);
+      if(!Number.isFinite(diskaTemplateSize.x+diskaTemplateSize.y+diskaTemplateSize.z)||Math.max(diskaTemplateSize.y,diskaTemplateSize.z)<0.01){
+       diskaTemplateGeometry.dispose();diskaTemplateGeometry=null;diskaTemplateSize=null;
+      }
+     }
+    }
+   }catch(rimTemplateError){
+    console.warn('Diska template preparation failed; retaining original wheel faces.',rimTemplateError);
+    diskaTemplateGeometry?.dispose();diskaTemplateGeometry=null;diskaTemplateSize=null;
+   }
+   peugeot206Wheels.length=0;
   peugeot206FrontWheels.length=0;
   peugeot206RearWheels.length=0;
   // Use two nested pivots per wheel: the outer pivot steers, while the
@@ -1238,7 +1263,28 @@ const peugeot206LoadSuccess=async gltf=>{
    steerPivot.add(rollPivot);
    // Keep the original wheel assembly intact. The imported rim model has
    // incompatible local orientation/offset and must not be placed here.
-   for(const mesh of wheelMeshes)rollPivot.attach(mesh);
+   // Reparent the original tire, sidewall and tread meshes to the wheel pivot.
+    for(const mesh of wheelMeshes)rollPivot.attach(mesh);
+    // The centered Diska face is oriented along X, matching the Peugeot axle.
+    if(diskaTemplateGeometry&&diskaTemplateSize){
+     try{
+      const targetDiameter=Math.max(wheelSize.y,wheelSize.z)*0.88;
+      const sourceDiameter=Math.max(diskaTemplateSize.y,diskaTemplateSize.z);
+      const fitScale=targetDiameter/sourceDiameter;
+      if(Number.isFinite(fitScale)&&fitScale>0.001&&fitScale<10){
+       const fittedGeometry=diskaTemplateGeometry.clone();
+       fittedGeometry.scale(fitScale,fitScale,fitScale);
+       const fittedRim=new THREE.Mesh(fittedGeometry,new THREE.MeshStandardMaterial({
+        color:0x111318,metalness:0.92,roughness:0.24,vertexColors:false,
+        side:THREE.DoubleSide
+       }));
+       fittedRim.name='DISKA_BLACK_RIM_'+wheelAssembly.name.slice(-2);
+       fittedRim.castShadow=true;fittedRim.receiveShadow=true;fittedRim.frustumCulled=false;
+       rollPivot.add(fittedRim);
+       console.info('Diska rim fitted',{wheel:wheelAssembly.name,diameter:targetDiameter,scale:fitScale});
+      }else console.warn('Diska rim scale rejected for wheel',wheelAssembly.name,fitScale);
+     }catch(rimFitError){console.warn('Diska rim fit failed for wheel',wheelAssembly.name,rimFitError);}
+    }else console.warn('Diska rim template unavailable; original wheel face retained',wheelAssembly.name);
    peugeot206Wheels.push(rollPivot);
    if(/_(FR|FL)$/.test(wheelAssembly.name))peugeot206FrontWheels.push(steerPivot);
    else if(/_(RR|RL)$/.test(wheelAssembly.name))peugeot206RearWheels.push(steerPivot);
