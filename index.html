@@ -284,7 +284,7 @@ const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
-let renderScale=isMobileGPU?1.5:1.8;
+let renderScale=isMobileGPU?2.625:1.8;
 let qualityFrames=0,qualitySampleStart=performance.now();
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x8998ad,0x30382f,.78));
@@ -1483,7 +1483,7 @@ function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
 let shadowRefreshFrame=0,suspensionSampleFrame=0;
 function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);if(++shadowRefreshFrame%3===0)sun.shadow.needsUpdate=true;
- if(isMobileGPU){qualityFrames++;if(qualityFrames>=90){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<30)nextScale=Math.max(1.0,renderScale-.10);else if(fps>54)nextScale=Math.min(1.8,renderScale+.05);if(nextScale!==renderScale){renderScale=Number(nextScale.toFixed(2));resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
+ if(isMobileGPU){qualityFrames++;if(qualityFrames>=90){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<30)nextScale=Math.max(2.0,renderScale-.10);else if(fps>54)nextScale=Math.min(2.625,renderScale+.05);if(nextScale!==renderScale){renderScale=Number(nextScale.toFixed(2));resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
  if(started){
   const driveEnabled=(gearMode==='D'||gearMode==='R');
   if(brake)speed=Math.max(0,speed-115*dt);
