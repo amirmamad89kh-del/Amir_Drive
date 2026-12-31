@@ -365,6 +365,37 @@ const cityCollisionGrid=new Map();
 const collisionCellSize=32;
 const collisionCellKey=(x,z)=>x+','+z;
 const cityRaycaster=new THREE.Raycaster();
+// Distance/behind-camera LOD: keep nearby city detail, skip costly distant city meshes.
+const cityLodEntries=[];
+const cityLodCenter=new THREE.Vector3(),cityLodForward=new THREE.Vector3(),cityLodToMesh=new THREE.Vector3();
+function registerCityLodMesh(mesh){
+ if(!mesh?.isMesh||!mesh.geometry)return;
+ if(cityLodEntries.some(entry=>entry.mesh===mesh))return;
+ try{
+  if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
+  mesh.updateWorldMatrix(true,false);
+  const sphere=mesh.geometry.boundingSphere;
+  if(!sphere)return;
+  const worldScale=mesh.getWorldScale(new THREE.Vector3());
+  const radius=sphere.radius*Math.max(Math.abs(worldScale.x),Math.abs(worldScale.y),Math.abs(worldScale.z));
+  const center=sphere.center.clone().applyMatrix4(mesh.matrixWorld);
+  cityLodEntries.push({mesh,center,radius,originalVisible:mesh.visible});
+ }catch(error){console.warn('City LOD registration skipped',mesh.name,error);}
+}
+function updateCityLOD(){
+ camera.getWorldDirection(cityLodForward);
+ for(const entry of cityLodEntries){
+  const mesh=entry.mesh;
+  if(!mesh.parent)continue;
+  cityLodToMesh.subVectors(entry.center,camera.position);
+  const distance=cityLodToMesh.length();
+  const nearest=Math.max(0,distance-entry.radius);
+  const behind=distance>0&&cityLodToMesh.dot(cityLodForward)<-distance*.18;
+  // Large merged meshes keep a radius allowance; nearby buildings retain full quality.
+  const visible=entry.originalVisible&&nearest<225&&!(behind&&nearest>48);
+  if(mesh.visible!==visible)mesh.visible=visible;
+ }
+}
 const garageGroup=new THREE.Group();scene.add(garageGroup);
 const garageFloorGeometry=new THREE.PlaneGeometry(90,90);
 const garageReflectionTarget=new THREE.WebGLRenderTarget(isMobileGPU?256:1024,isMobileGPU?256:1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,generateMipmaps:!isMobileGPU});
@@ -725,7 +756,7 @@ new GLTFLoader().load(AMIR_GREEN_TREE_URL,gltf=>{
    replacements.push(clone);
   }
   for(const entry of treePlacements){if(entry.node.parent)entry.node.parent.remove(entry.node);}
-  for(const tree of replacements)cityMap.add(tree);
+  for(const tree of replacements){cityMap.add(tree);tree.traverse(part=>{if(part.isMesh)registerCityLodMesh(part);});}
   cityMap.updateMatrixWorld(true);
   console.info('Natural green trees replaced successfully', {source:AMIR_GREEN_TREE_URL,placed:replacements.length});
  }catch(error){console.error('Green tree replacement setup failed; original city trees were retained where possible.',error);}
@@ -828,6 +859,9 @@ new GLTFLoader().load(AMIR_GREEN_TREE_URL,gltf=>{
    }
   }
  });
+ // Register static city meshes once for low-cost distance/behind-camera LOD.
+cityLodEntries.length=0;
+cityMap.traverse(obj=>{if(obj.isMesh)registerCityLodMesh(obj);});
  // Keep solid building collision, while allowing driving across sidewalks and grass.
 cityCollisionMeshes.length=0;
 cityMap.updateMatrixWorld(true);
@@ -1942,6 +1976,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
  }
  camera.position.copy(desiredCam);
  camera.lookAt(lookTarget);
+ if(started&&cityMapReady&&((cityLodFrame++%10)===0))updateCityLOD();
  renderer.render(scene,camera)
 }
 car.visible=true;
