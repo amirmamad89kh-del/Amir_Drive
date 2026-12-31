@@ -624,7 +624,9 @@ cityMap.updateMatrixWorld(true);
 cityMap.traverse(obj=>{
  if(!obj.isMesh||!obj.geometry)return;
  const name=(obj.name||'').toLowerCase();
- if(/road|street|asphalt|pavement|sidewalk|driveway|terrain|ground|grass|lane|marking|line|curb|paint|decal/i.test(name))return;
+ // Ignore only clearly walkable/driveable surface meshes. Keep trees, benches,
+ // poles, fences and other park props in the solid-obstacle set.
+ if(/road|street|asphalt|pavement|sidewalk|driveway|terrain|ground|grass|lane|marking|curb|paint|decal/i.test(name))return;
  let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
  if(size.y<.28||size.x<.18||size.z<.18||size.x>100||size.z>100)return;
  cityCollisionMeshes.push(obj);
@@ -1551,11 +1553,12 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   const steerInput=steer||(left?-1:right?1:0);
   steeringVisual=THREE.MathUtils.damp(steeringVisual,steerInput,7.5,dt);
   // Keep the 206's cockpit steering wheel synchronized with the front tire angle.
-  const peugeot206SteeringAngle=steeringVisual*.62/(1+speed/115);
+  // Progressive steering response: gentle at speed, more precise at parking speeds.
+  const peugeot206SteeringAngle=steeringVisual*.56/(1+speed/92);
   steeringAssembly.rotation.z=selectedCar==='peugeot206'?-peugeot206SteeringAngle:-steeringVisual*.72;
   // Shared speed-sensitive steering for every car: steering authority fades as speed rises.
-  const universalSteerScale=1/(1+speed/105);
-  const universalSteerAngle=steeringVisual*.62*universalSteerScale;
+  const universalSteerScale=1/(1+speed/92);
+  const universalSteerAngle=steeringVisual*.56*universalSteerScale;
   if(speed>1){
    if(selectedCar==='peugeot206'){
     // Peugeot 206 yaw follows the exact same front-wheel steering angle (bicycle model).
@@ -1586,13 +1589,16 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
     if(bucket)for(const mesh of bucket)collisionCandidatesSet.add(mesh);
    }
    const collisionCandidates=[...collisionCandidatesSet];
-   const lateralOffsets=[0,.72,-.72];
-   const heights=[.45,1.08];
+   // Sweep a wider set of rays across the vehicle footprint and body height.
+   // This catches narrow trunks, park benches, poles and low horizontal props,
+   // not just the centre line of the car.
+   const lateralOffsets=[0,.42,-.42,.86,-.86];
+   const heights=[.32,.72,1.12,1.48];
    const moveDirection=new THREE.Vector3(dx/travel,0,dz/travel);
    for(const lateral of lateralOffsets){
     for(const height of heights){
      const origin=new THREE.Vector3(car.position.x+sideX*lateral,car.position.y+height,car.position.z+sideZ*lateral);
-     cityRaycaster.set(origin,moveDirection);cityRaycaster.near=0;cityRaycaster.far=travel+.65;
+     cityRaycaster.set(origin,moveDirection);cityRaycaster.near=.04;cityRaycaster.far=travel+1.15;
      const hits=cityRaycaster.intersectObjects(collisionCandidates,false);
      if(hits.length&&hits[0].distance>.08){blocked=true;break;}
     }
