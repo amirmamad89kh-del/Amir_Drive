@@ -628,7 +628,8 @@ cityMap.traverse(obj=>{
  // poles, fences and other park props in the solid-obstacle set.
  if(/road|street|asphalt|pavement|sidewalk|driveway|terrain|ground|grass|lane|marking|curb|paint|decal/i.test(name))return;
  let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
- if(size.y<.28||size.x<.18||size.z<.18||size.x>100||size.z>100)return;
+ // Include thin vertical props such as tree trunks, signposts and lamp poles.
+ if(size.y<.16||size.x<.035||size.z<.035||size.x>100||size.z>100)return;
  cityCollisionMeshes.push(obj);
 });
 // Build a static spatial grid once so each frame tests only nearby building meshes.
@@ -637,6 +638,8 @@ for(const mesh of cityCollisionMeshes){
  try{
   mesh.updateWorldMatrix(true,false);
   const bounds=safeObjectBounds(mesh);
+  // Cache world-space bounds for fast swept vehicle collision checks.
+  mesh.userData.amirCollisionBounds=bounds.clone();
   const minX=Math.floor(bounds.min.x/collisionCellSize),maxX=Math.floor(bounds.max.x/collisionCellSize);
   const minZ=Math.floor(bounds.min.z/collisionCellSize),maxZ=Math.floor(bounds.max.z/collisionCellSize);
   if((maxX-minX+1)*(maxZ-minZ+1)>256)continue;
@@ -1589,20 +1592,49 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
     if(bucket)for(const mesh of bucket)collisionCandidatesSet.add(mesh);
    }
    const collisionCandidates=[...collisionCandidatesSet];
-   // Sweep a wider set of rays across the vehicle footprint and body height.
-   // This catches narrow trunks, park benches, poles and low horizontal props,
-   // not just the centre line of the car.
-   const lateralOffsets=[0,.42,-.42,.86,-.86];
-   const heights=[.32,.72,1.12,1.48];
-   const moveDirection=new THREE.Vector3(dx/travel,0,dz/travel);
-   for(const lateral of lateralOffsets){
-    for(const height of heights){
-     const origin=new THREE.Vector3(car.position.x+sideX*lateral,car.position.y+height,car.position.z+sideZ*lateral);
-     cityRaycaster.set(origin,moveDirection);cityRaycaster.near=.04;cityRaycaster.far=travel+1.15;
-     const hits=cityRaycaster.intersectObjects(collisionCandidates,false);
-     if(hits.length&&hits[0].distance>.08){blocked=true;break;}
+   // Swept footprint test against cached world-space bounds catches narrow
+   // vertical props even when a ray would pass between their triangles.
+   const carRadius=.98;
+   const carBottom=car.position.y+.18,carTop=car.position.y+1.62;
+   for(const mesh of collisionCandidates){
+    const bounds=mesh.userData.amirCollisionBounds;
+    if(!bounds)continue;
+    if(bounds.max.y<carBottom||bounds.min.y>carTop)continue;
+    const minX=bounds.min.x-carRadius,maxX=bounds.max.x+carRadius;
+    const minZ=bounds.min.z-carRadius,maxZ=bounds.max.z+carRadius;
+    // Closest point from obstacle AABB to the car's proposed movement segment.
+    const cx=THREE.MathUtils.clamp(nextX,minX,maxX);
+    const cz=THREE.MathUtils.clamp(nextZ,minZ,maxZ);
+    const px=THREE.MathUtils.clamp(car.position.x,minX,maxX);
+    const pz=THREE.MathUtils.clamp(car.position.z,minZ,maxZ);
+    const endDistance=Math.hypot(nextX-cx,nextZ-cz);
+    const startDistance=Math.hypot(car.position.x-px,car.position.z-pz);
+    if(endDistance<.02||startDistance<.02){blocked=true;break;}
+    // Segment/AABB slab test, expanded by the car footprint.
+    let tMin=0,tMax=1;
+    for(const [origin,delta,lo,hi] of [[car.position.x,dx,minX,maxX],[car.position.z,dz,minZ,maxZ]]){
+     if(Math.abs(delta)<1e-6){if(origin<lo||origin>hi){tMin=2;break;}}
+     else{
+      let a=(lo-origin)/delta,b=(hi-origin)/delta;if(a>b){const q=a;a=b;b=q;}
+      tMin=Math.max(tMin,a);tMax=Math.min(tMax,b);
+     }
     }
-    if(blocked)break;
+    if(tMin<=tMax&&tMax>=0&&tMin<=1){blocked=true;break;}
+   }
+   // Triangle rays remain as a secondary check for geometry with unusual bounds.
+   if(!blocked){
+    const lateralOffsets=[0,.48,-.48,.92,-.92];
+    const heights=[.32,.72,1.12,1.48];
+    const moveDirection=new THREE.Vector3(dx/travel,0,dz/travel);
+    for(const lateral of lateralOffsets){
+     for(const height of heights){
+      const origin=new THREE.Vector3(car.position.x+sideX*lateral,car.position.y+height,car.position.z+sideZ*lateral);
+      cityRaycaster.set(origin,moveDirection);cityRaycaster.near=.04;cityRaycaster.far=travel+1.15;
+      const hits=cityRaycaster.intersectObjects(collisionCandidates,false);
+      if(hits.length&&hits[0].distance>.08){blocked=true;break;}
+     }
+     if(blocked)break;
+    }
    }
   }
   if(!blocked){car.position.x=nextX;car.position.z=nextZ;}else speed=0;
