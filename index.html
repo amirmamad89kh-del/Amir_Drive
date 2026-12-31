@@ -224,6 +224,7 @@ function assetLabel(url){
  if(value.includes('mint.gg'))return 'ماشین بنفش درگ';
  if(value.includes('gt-race'))return 'ماشین GT Race';
  if(value.includes('peugeot-206'))return 'پژو ۲۰۶';
+ if(value.includes('Diska.glb'))return 'رینگ اسپرت مشکی ۲۰۶';
  return 'فایل سه‌بعدی';
 }
 const amirOriginalGLTFLoad=GLTFLoader.prototype.load;
@@ -784,6 +785,7 @@ car.add(purpleModel);
 const purpleModelUrl='./drag-car.glb';
 new GLTFLoader().load(purpleModelUrl,gltf=>{
  try{
+  const diskaGltfScene=await diskaTaskPromise;
   const model=gltf.scene;
   model.updateMatrixWorld(true);
   let bounds=safeObjectBounds(model);
@@ -992,12 +994,42 @@ const peugeot206Wheels=[];const peugeot206FrontWheels=[];const peugeot206RearWhe
 const peugeot206Url='./peugeot-206.glb';
 const peugeot206RawUrl='https://raw.githubusercontent.com/amirmamad89kh-del/Amir_Drive/main/peugeot-206.glb';
 const peugeot206Loader=new GLTFLoader();
+// High-detail replacement rim uploaded by the user. Keep the original tire meshes.
+const diskaLoader=new GLTFLoader();
+const diskaTaskPromise=new Promise(resolve=>{
+ let settled=false;
+ const timeout=setTimeout(()=>{if(!settled){settled=true;console.warn('Diska wheel model timed out; original rims will remain.');resolve(null);}},60000);
+ amirOriginalGLTFLoad.call(diskaLoader,'./Diska.glb',gltf=>{
+  if(settled)return;settled=true;clearTimeout(timeout);
+  const root=gltf.scene;root.updateMatrixWorld(true);
+  root.traverse(obj=>{
+   if(!obj.isMesh)return;
+   obj.castShadow=true;obj.receiveShadow=true;
+   const source=Array.isArray(obj.material)?obj.material:[obj.material];
+   const isBolt=/bolt/i.test(obj.name||'');
+   const mats=source.map((material,index)=>{
+    const m=material.clone();
+    if(m.color)m.color.setHex(isBolt?0x9ba1aa:(index===0?0x0b0d12:0x252a31));
+    if('metalness' in m)m.metalness=isBolt?0.82:0.94;
+    if('roughness' in m)m.roughness=isBolt?0.28:0.22;
+    if('envMapIntensity' in m)m.envMapIntensity=1.35;
+    m.needsUpdate=true;return m;
+   });
+   obj.material=Array.isArray(obj.material)?mats:mats[0];
+  });
+  resolve(root);
+ },undefined,error=>{
+  if(settled)return;settled=true;clearTimeout(timeout);
+  console.warn('Diska wheel model unavailable; keeping original rims.',error);resolve(null);
+ });
+});
+amirAssetTasks.push({url:'./Diska.glb',promise:diskaTaskPromise});
 let peugeot206LoadDone=false,peugeot206FallbackStarted=false,peugeot206FallbackTimer=null;
 let resolvePeugeot206Task,rejectPeugeot206Task;
 const peugeot206TaskPromise=new Promise((resolve,reject)=>{resolvePeugeot206Task=resolve;rejectPeugeot206Task=reject;});
 peugeot206TaskPromise.catch(()=>{});
 amirAssetTasks.push({url:peugeot206Url,promise:peugeot206TaskPromise});
-const peugeot206LoadSuccess=gltf=>{
+const peugeot206LoadSuccess=async gltf=>{
  if(peugeot206LoadDone)return;
  peugeot206LoadDone=true;clearTimeout(peugeot206RetryTimer);clearTimeout(peugeot206FallbackTimer);
 
@@ -1204,6 +1236,24 @@ const peugeot206LoadSuccess=gltf=>{
    const rollPivot=new THREE.Group();
    rollPivot.name='PEUGEOT206_ROLL_PIVOT_'+wheelAssembly.name.slice(-2);
    steerPivot.add(rollPivot);
+   // Replace only the old wheel face; retain the original tire, sidewall and tread.
+   if(diskaGltfScene){
+    const oldDisk=wheelMeshes.find(mesh=>/disk-material/i.test(String(mesh.name||'')));
+    if(oldDisk)oldDisk.visible=false;
+    const rim=diskaGltfScene.clone(true);
+    rim.updateMatrixWorld(true);
+    const rimBounds=new THREE.Box3().setFromObject(rim);
+    const rimSize=rimBounds.getSize(new THREE.Vector3());
+    const rimCenter=rimBounds.getCenter(new THREE.Vector3());
+    const rimDiameter=Math.max(rimSize.y,rimSize.z);
+    if(rimDiameter>0.001){
+     const rimScale=(wheelDiameter*.76)/rimDiameter;
+     rim.scale.setScalar(rimScale);
+     rim.position.copy(rimCenter).multiplyScalar(-rimScale);
+     rim.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
+     rollPivot.add(rim);
+    }else console.warn('Diska model has invalid dimensions; original rim retained.');
+   }
    for(const mesh of wheelMeshes)rollPivot.attach(mesh);
    peugeot206Wheels.push(rollPivot);
    if(/_(FR|FL)$/.test(wheelAssembly.name))peugeot206FrontWheels.push(steerPivot);
