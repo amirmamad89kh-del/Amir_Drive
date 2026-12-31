@@ -51,9 +51,9 @@ button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filt
 .loading-brand{position:absolute;top:max(13px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:3;display:block;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;direction:ltr;line-height:0}.loading-brand img{display:block;width:clamp(155px,28vw,250px);height:auto;max-height:76px;object-fit:contain;filter:drop-shadow(0 2px 5px #0009)}
 .startcard{position:relative;width:min(86vw,560px);padding:16px;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;backdrop-filter:none}
 .startcard h1,.loading-car,.loading-copy{display:none!important}
-.loading-track{position:relative;height:25px;width:min(88%,520px);margin:0 auto 10px;padding:3px;border-radius:999px;overflow:hidden;background:linear-gradient(180deg,#020712,#102b49 48%,#06101f);border:1px solid #a9e8ffdd;box-shadow:0 8px 26px #000d,0 0 9px #00aaffaa,0 0 28px #087dff66,inset 0 2px 5px #000,inset 0 1px 0 #ffffff55}.loading-track:before{content:'';position:absolute;inset:2px;border-radius:999px;border:1px solid #ffffff20;pointer-events:none;z-index:2}.loading-track:after{content:'';position:absolute;top:0;bottom:0;left:0;width:100%;background:linear-gradient(110deg,transparent 0%,#b9edff10 35%,#b9edff25 50%,transparent 65%);animation:trackSweep 3s ease-in-out infinite;pointer-events:none}.loading-track span{position:relative;display:block;width:0;height:100%;border-radius:999px;background:linear-gradient(180deg,#baf5ff 0%,#38caff 17%,#078cff 48%,#0751d8 82%,#062d9b 100%);box-shadow:0 0 7px #9beaff,0 0 16px #00aaff,0 0 28px #006dff;transition:width 1.15s cubic-bezier(.22,.75,.22,1);overflow:hidden}.loading-track span:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(125deg,#ffffff20 0 7px,transparent 7px 15px);animation:barStripes 1.1s linear infinite}.loading-track span:after{content:'';position:absolute;top:-40%;bottom:-40%;left:-30%;width:23%;background:linear-gradient(90deg,transparent,#ffffffdd,transparent);transform:skewX(-22deg);animation:loadingShine 1.35s linear infinite}@keyframes loadingShine{to{left:125%}}@keyframes barStripes{to{background-position:30px 0}}@keyframes trackSweep{0%,100%{opacity:.2;transform:translateX(-35%)}50%{opacity:.85;transform:translateX(35%)}}
-#loading-percent{display:block;text-align:center;margin:0 auto 7px;color:#f4fbff;font-family:Arial,'Trebuchet MS',system-ui,sans-serif;font-size:clamp(25px,5vw,36px);font-weight:900;line-height:1.08;letter-spacing:1.5px;font-variant-numeric:tabular-nums;text-shadow:0 0 9px #008cff,0 0 20px #006eff,0 3px 12px #000;direction:ltr;unicode-bidi:isolate;font-variant-numeric:lining-nums tabular-nums}
-#loading-status{display:block;width:min(92%,520px);min-height:22px;margin:8px auto 0;text-align:center;color:#e8f6ff;font:700 12px/1.8 Tahoma,Arial,sans-serif;text-shadow:0 2px 8px #000;overflow-wrap:anywhere}
+.loading-track{position:fixed;left:0;right:0;bottom:0;width:100vw;height:34px;margin:0;padding:0;border-radius:0;overflow:hidden;background:linear-gradient(180deg,#020712,#102b49 48%,#06101f);border:0;border-top:1px solid #a9e8ffdd;box-shadow:0 -5px 22px #000b,0 0 12px #00aaff88,inset 0 2px 5px #000;z-index:82}.loading-track:before{content:'';position:absolute;inset:2px;border-radius:999px;border:1px solid #ffffff20;pointer-events:none;z-index:2}.loading-track:after{content:'';position:absolute;top:0;bottom:0;left:0;width:100%;background:linear-gradient(110deg,transparent 0%,#b9edff10 35%,#b9edff25 50%,transparent 65%);animation:trackSweep 3s ease-in-out infinite;pointer-events:none}.loading-track span{position:relative;display:block;width:0;height:100%;border-radius:0;background:linear-gradient(180deg,#baf5ff 0%,#38caff 17%,#078cff 48%,#0751d8 82%,#062d9b 100%);box-shadow:0 0 7px #9beaff,0 0 16px #00aaff,0 0 28px #006dff;transition:width 2.4s cubic-bezier(.16,1,.3,1);overflow:hidden}.loading-track span:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(125deg,#ffffff20 0 7px,transparent 7px 15px);animation:barStripes 1.1s linear infinite}.loading-track span:after{content:'';position:absolute;top:-40%;bottom:-40%;left:-30%;width:23%;background:linear-gradient(90deg,transparent,#ffffffdd,transparent);transform:skewX(-22deg);animation:loadingShine 1.35s linear infinite}@keyframes loadingShine{to{left:125%}}@keyframes barStripes{to{background-position:30px 0}}@keyframes trackSweep{0%,100%{opacity:.2;transform:translateX(-35%)}50%{opacity:.85;transform:translateX(35%)}}
+#loading-percent{position:fixed;left:0;right:0;bottom:0;height:34px;z-index:84;display:grid;place-items:center;text-align:center;margin:0 auto;color:#f4fbff;font-family:Arial,'Trebuchet MS',system-ui,sans-serif;font-size:clamp(16px,3.2vw,22px);font-weight:900;line-height:34px;letter-spacing:1px;font-variant-numeric:tabular-nums;text-shadow:0 0 9px #008cff,0 0 20px #006eff,0 3px 12px #000;direction:ltr;unicode-bidi:isolate;font-variant-numeric:lining-nums tabular-nums}
+#loading-status{display:none!important;width:min(92%,520px);min-height:22px;margin:8px auto 0;text-align:center;color:#e8f6ff;font:700 12px/1.8 Tahoma,Arial,sans-serif;text-shadow:0 2px 8px #000;overflow-wrap:anywhere}
 
 #start{display:none}
 #mainmenu{display:none;position:fixed;inset:0;z-index:60;pointer-events:none;color:#fff}
@@ -97,7 +97,7 @@ button:active{filter:brightness(1.35)}
  </div>
  <button id="drift">دریفت</button><button id="nitro" class="nitro-btn" aria-label="نیترو">N₂O</button>
 </div>
-<div id="startscreen"><div class="startcard"><h1>AMIR <span>DRIVE 3D</span></h1><div class="loading-car" role="img" aria-label="نمای گرافیکی ماشین درگ بنفش آلبالویی"><div class="loading-art"><div class="roof"></div><div class="glass"></div><div class="body"></div><div class="wheel one"></div><div class="wheel two"></div><div class="lamp"></div></div></div><div class="loading-copy" id="loading-copy">در حال بارگذاری ماشین درگ بنفش…</div><div id="loading-percent">0%</div><div class="loading-track"><span id="loading-fill"></span></div><div id="loading-status" role="status" aria-live="polite">در حال آماده‌سازی موتور بازی…</div></div><div class="loading-brand" aria-label="AMIR DRIVE 3D"><img src="./amir-drive-logo.svg" alt="لوگوی Amir Drive 3D"></div></div>
+<div id="startscreen"><div class="startcard"><h1>AMIR <span>DRIVE 3D</span></h1><div class="loading-car" role="img" aria-label="نمای گرافیکی ماشین درگ بنفش آلبالویی"><div class="loading-art"><div class="roof"></div><div class="glass"></div><div class="body"></div><div class="wheel one"></div><div class="wheel two"></div><div class="lamp"></div></div></div><div class="loading-copy" id="loading-copy">در حال بارگذاری ماشین درگ بنفش…</div><div id="loading-percent">0%</div><div class="loading-track"><span id="loading-fill"></span></div><div id="loading-status" role="status" aria-live="polite" aria-hidden="true"></div></div><div class="loading-brand" aria-label="AMIR DRIVE 3D"><img src="./amir-drive-logo.svg" alt="لوگوی Amir Drive 3D"></div></div>
 <div id="mainmenu"><div class="menu-shade"></div><div class="menu-brand">AMIR <span>DRIVE 3D</span></div><div class="menu-subtitle">CITY • DRIVE • CUSTOMIZE</div><div class="menu-actions"><button class="menu-action primary" id="enter-city">ورود به شهر <span>▶</span></button><button class="menu-action" id="upgrade-car">تقویت ماشین <span>UPGRADE</span></button><button class="menu-action" id="choose-car">انتخاب ماشین <span>GARAGE</span></button></div><div id="car-picker"><div class="picker-head"><span>انتخاب ماشین</span><button class="picker-close" id="close-picker">بستن</button></div><div class="car-list"><button class="car-choice active" id="peugeot206-car"><strong>پژو ۲۰۶</strong><small>ماشین اصلی</small></button><button class="car-choice" id="camaro-car"><strong>GT Race Car</strong><small>ماشین GT</small></button><button class="car-choice" id="drag-car"><strong>Drag بنفش</strong><small>ماشین درگ</small></button></div></div><div id="upgrade-panel"><div class="upgrade-card"><div class="upgrade-head"><h2>تقویت ماشین</h2><button class="upgrade-close" id="close-upgrades">بستن</button></div><div class="upgrade-row"><label for="up-speed">سرعت نهایی</label><output id="out-speed">۰ / ۵</output><input id="up-speed" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-body">تقویت بدنه</label><output id="out-body">۰ / ۵</output><input id="up-body" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-gear">گیربکس</label><output id="out-gear">۰ / ۵</output><input id="up-gear" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-accel">شتاب</label><output id="out-accel">۰ / ۵</output><input id="up-accel" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-tires">لاستیک</label><output id="out-tires">۰ / ۵</output><input id="up-tires" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-nitro">فعال‌سازی نیترو</label><output id="out-nitro">خاموش</output><input id="up-nitro" type="range" min="0" max="1" value="1" step="1"></div><div class="upgrade-hint">سطح تقویت‌ها را تنظیم کن. با فعال‌کردن نیترو، دکمهٔ آن در بازی ظاهر می‌شود.</div></div></div><div class="menu-footer">YOUR CITY. YOUR RIDE.</div></div><div id="rotate">برای تجربه بهتر، گوشی را افقی بچرخان.</div>
 
 <script type="module">
@@ -188,6 +188,15 @@ const GLTFLoader = runtime.GLTFLoader;
 
 const loadingStatus = document.querySelector('#loading-status');
 function setLoadingStatus(message) { if (loadingStatus) loadingStatus.textContent = message; }
+let amirLoadingPercent=0,amirLoadingRaf=0;
+function updateLoadingProgress(target){
+ const fill=document.querySelector('#loading-fill'),label=document.querySelector('#loading-percent');
+ const end=Math.max(amirLoadingPercent,Math.min(100,Number(target)||0));
+ const start=amirLoadingPercent,begin=performance.now(),duration=2400;
+ if(amirLoadingRaf)cancelAnimationFrame(amirLoadingRaf);
+ const tick=now=>{const t=Math.min(1,(now-begin)/duration),ease=1-Math.pow(1-t,3),value=start+(end-start)*ease;amirLoadingPercent=value;if(fill)fill.style.width=value+'%';if(label)label.textContent=Math.floor(value)+'%';if(t<1)amirLoadingRaf=requestAnimationFrame(tick);else{amirLoadingPercent=end;amirLoadingRaf=0;}};
+ amirLoadingRaf=requestAnimationFrame(tick);
+}
 // Track every GLB request so the loading screen cannot finish before all assets are ready.
 const amirAssetTasks=[];
 let amirAssetsCompleted=0;
@@ -222,8 +231,7 @@ GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
    const total=Math.max(1,amirAssetTasks.length);
    const pct=Math.min(95,15+80*amirAssetsCompleted/total);
    const fill=document.querySelector('#loading-fill'),percent=document.querySelector('#loading-percent');
-   if(fill)fill.style.width=pct+'%';
-   if(percent)percent.textContent=Math.floor(pct)+'%';
+   updateLoadingProgress(pct);
    setLoadingStatus('بارگذاری '+label+' انجام شد؛ '+amirAssetsCompleted+' از '+total+' فایل آماده است.');
    resolveTask(value);
   }else{
@@ -251,8 +259,7 @@ GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
 };
 document.querySelector('#loading-copy').textContent='در حال آماده‌سازی موتور بازی…';
 setLoadingStatus('در حال راه‌اندازی موتور سه‌بعدی…');
-document.querySelector('#loading-fill').style.width='5%';
-document.querySelector('#loading-percent').textContent='5%';
+updateLoadingProgress(5);
 const root=document.querySelector('#game'),scene=new THREE.Scene();
 scene.background=new THREE.Color(0x050914);scene.fog=new THREE.Fog(0x101a2b,95,1050);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
@@ -1772,7 +1779,15 @@ car.updateMatrixWorld(true);
 // Wait until the city and every selectable vehicle has finished loading and processing.
 document.querySelector('#loading-copy').textContent='در حال بارگذاری همه ماشین‌ها و نقشه…';
 setLoadingStatus('در حال بررسی نهایی نقشه و چهار ماشین…');
-const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promise));
+const assetResults=await Promise.race([
+ Promise.allSettled(amirAssetTasks.map(item=>item.promise)),
+ new Promise(resolve=>setTimeout(()=>resolve(null),45000))
+]);
+ const startupTimedOut=!Array.isArray(assetResults);
+ if(startupTimedOut){
+  console.warn('AMIR startup soft deadline reached; activating the garage while remaining assets continue loading.');
+  setLoadingStatus('گاراژ در حال آماده‌سازی است؛ دریافت فایل‌های باقی‌مانده در پس‌زمینه ادامه دارد.');
+ }
  // Apply premium materials independently: one malformed vehicle must not block the others.
  for(const [vehicleName,modelRoot] of [['Purple',purpleModel],['GT Race',camaroModel],['Peugeot 206',peugeot206Model]]){
   try{applyPremiumCarMaterials(modelRoot);}
@@ -1782,8 +1797,8 @@ const assetResults=await Promise.allSettled(amirAssetTasks.map(item=>item.promis
  try{city.traverse(object=>{if(object?.isMesh){object.receiveShadow=false;object.castShadow=false;}});}
  catch(cityMaterialError){console.error('City post-processing skipped',cityMaterialError,cityMaterialError?.stack);}
 
-const failedAssets=assetResults.map((result,index)=>result.status==='rejected'?amirAssetTasks[index].url:null).filter(Boolean);
-if(failedAssets.length){
+const failedAssets=(assetResults||[]).map((result,index)=>result.status==='rejected'?amirAssetTasks[index].url:null).filter(Boolean);
+if(failedAssets.length&&!startupTimedOut){
  const names=failedAssets.map(url=>url.includes('garage/car.gltf')?'گاراژ جدید':url.includes('3d-city')?'نقشه شهر':url.includes('mint.gg')?'ماشین بنفش':url.includes('gt-race')?'ماشین GT':'پژو ۲۰۶');
  const message='بارگذاری بعضی فایل‌ها ناموفق بود: '+names.join('، ')+'. ماشین‌های آماده در گاراژ قابل استفاده‌اند.';
  setLoadingStatus(message);
@@ -1794,8 +1809,7 @@ if(failedAssets.length){
  const garageActivated=window.__amirActivateGame();
  if(garageActivated)document.querySelector('#loading-copy').textContent=message;
 }else{
- if(loadingFill)loadingFill.style.width='100%';
- if(loadingPercent)loadingPercent.textContent='100%';
+ updateLoadingProgress(100);
  document.querySelector('#loading-copy').textContent='تمام ماشین‌ها و نقشه آماده‌اند';
  setLoadingStatus('بارگذاری کامل شد؛ در حال ورود به گاراژ…');
  const garageActivated=window.__amirActivateGame();
