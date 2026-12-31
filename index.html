@@ -1142,6 +1142,7 @@ new GLTFLoader().load(gtrModelUrl,gltf=>{
  camaroModel.add(gtr);
  camaroModel.name='GT_RACE_CAR';
  gtrReady=true;
+ if(selectedCar==='camaro')proceduralCarParts.forEach(part=>{part.visible=false;});
  camaroModel.visible=selectedCar==='camaro';
  console.info('GT race car model loaded', {meshCount,dimensions:dims.toArray()});
 },undefined,error=>{
@@ -1504,7 +1505,7 @@ const peugeot206LoadSuccess=async gltf=>{
  const driverSeatX=driverSideSign*finalDims.x*.30;
  // Place the eye point behind the steering wheel, not over the dashboard.
  window.__amirInteriorCameras.peugeot206={position:[driverSeatX*.92,Math.max(.88,finalDims.y*.63),-finalDims.z*.10],target:[driverSeatX*.92,Math.max(.80,finalDims.y*.58),finalDims.z*.52]};
- peugeot206Model.add(model);peugeot206Ready=true;peugeot206Model.visible=selectedCar==='peugeot206';
+ peugeot206Model.add(model);peugeot206Ready=true;if(selectedCar==='peugeot206')proceduralCarParts.forEach(part=>{part.visible=false;});peugeot206Model.visible=selectedCar==='peugeot206';
  document.getElementById('car-load-notice')?.remove();
  console.info('Peugeot 206 loaded',{meshCount,wheelPivotCount:peugeot206Wheels.length,dimensions:finalDims.toArray(),polygonDensity4x:subdivisionStats});
  }catch(processError){
@@ -1573,6 +1574,9 @@ let started=false,gas=false,brake=false,left=false,right=false,drifting=false,ni
 const speedEl=document.querySelector('#speed'),scoreEl=document.querySelector('#score'),startScreen=document.querySelector('#startscreen');
 const mainMenu=document.querySelector('#mainmenu');window.__amirActivateGame=()=>{try{if(started)return true;car.visible=true;document.body.classList.add('force-landscape');startScreen.style.setProperty('display','none','important');mainMenu.style.setProperty('display','block','important');garageGroup.visible=true;city.visible=false;ground.visible=false;document.querySelector('#hud').style.display='none';car.position.set(0,0,0);car.rotation.set(selectedCar==='peugeot206'?-0.12:0,0,0);cameraMode='orbit';orbitYaw=.32;orbitPitch=.20;orbitDistance=7.2;resizeGame();amirBoot.activated=true;console.info('AMIR DRIVE startup: garage activated');return true}catch(activationError){console.error('AMIR DRIVE activation failed',activationError);return false}};function enterCity(){window.__amirCityEntered=true;started=true;mainMenu.style.display='none';garageGroup.visible=false;city.visible=true;ground.visible=true;document.querySelector('#hud').style.display='block';cameraMode='chase';orbitYaw=0;orbitPitch=.30;orbitDistance=10.6;car.position.set(0,0,0);car.rotation.set(0,0,0);try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}try{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}resizeGame()}document.querySelector('#enter-city').addEventListener('click',enterCity);document.querySelector('#choose-car').addEventListener('click',()=>document.querySelector('#car-picker').classList.toggle('open'));document.querySelector('#close-picker').addEventListener('click',()=>document.querySelector('#car-picker').classList.remove('open'));function selectCar(kind){
  selectedCar=kind;
+ // Hide the boxy procedural placeholder when the selected imported car is ready.
+ const selectedModelReady=kind==='camaro'?gtrReady:peugeot206Ready;
+ proceduralCarParts.forEach(part=>{part.visible=!selectedModelReady;});
  if(!started&&garageGroup.visible)car.rotation.x=kind==='peugeot206'?-0.12:0;
  // The low-detail built-in body is only a temporary fallback while the
  // original purple GLB is loading; never leave it visible over another car.
