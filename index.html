@@ -428,8 +428,8 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
    object.updateWorldMatrix(true,false);
    const bounds=safeObjectBounds(object),size=bounds.getSize(new THREE.Vector3());
    const horizontal=Math.max(size.x,size.z);
-   const tallSlim=size.y>2.25&&horizontal<1.55&&size.y>horizontal*1.8;
-   const verticalCylinder=object.geometry?.type==='CylinderGeometry'&&size.y>2.0&&horizontal<1.15;
+   const tallSlim=size.y>1.9&&horizontal<1.85&&size.y>horizontal*1.25;
+   const verticalCylinder=object.geometry?.type==='CylinderGeometry'&&size.y>1.75&&horizontal<1.45;
    if(tallSlim||verticalCylinder){object.visible=false;removedGarageColumns.push(String(object.name||'(merged vertical support)'));}
   }catch(_){}
  });
@@ -482,14 +482,17 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  tvScreen.position.set(0,4.95,-11.345);dynoRoom.add(tvScreen);
  // Vehicle local +Z is the FRONT (the black hood is at +Z). Put the front axle on the rollers.
  // Rear axle remains on the floor at negative Z.
- bayBox(4.8,.20,3.15,0,-.015,1.38,metalMat);
- bayBox(4.45,.10,2.9,0,.135,1.38,deckMat);
- for(const z of [.99,1.76]){
-  const roller=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,1.85,32),rollerMat);
-  roller.rotation.z=Math.PI/2;roller.position.set(0,.235,z);dynoRoom.add(roller);
+ // Recess the dyno deck and expose only the upper arcs of the rollers.
+ // The tire rests on the roller crowns instead of being swallowed by a raised platform.
+ bayBox(4.8,.16,3.15,0,-.105,1.38,metalMat);
+ bayBox(4.45,.08,2.9,0,-.005,1.38,deckMat);
+ for(const z of [1.00,1.70]){
+  const rollerRadius=.20,rollerY=-.035;
+  const roller=new THREE.Mesh(new THREE.CylinderGeometry(rollerRadius,rollerRadius,1.85,40),rollerMat);
+  roller.rotation.z=Math.PI/2;roller.position.set(0,rollerY,z);dynoRoom.add(roller);
   for(const side of [-1,1]){
-   const ring=new THREE.Mesh(new THREE.CylinderGeometry(.205,.205,.045,28),trimMat);
-   ring.rotation.z=Math.PI/2;ring.position.set(side*.91,.235,z);dynoRoom.add(ring);
+   const ring=new THREE.Mesh(new THREE.CylinderGeometry(rollerRadius+.012,rollerRadius+.012,.045,32),trimMat);
+   ring.rotation.z=Math.PI/2;ring.position.set(side*.91,rollerY,z);dynoRoom.add(ring);
   }
  }
  for(const x of [-2.18,2.18])bayBox(.07,.06,2.85,x,.21,1.38,trimMat);
@@ -499,7 +502,8 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
 
  const exhaustMat=new THREE.MeshStandardMaterial({color:0x89949d,metalness:.88,roughness:.24});
  const exhaustDark=new THREE.MeshStandardMaterial({color:0x171e26,metalness:.72,roughness:.34});
- const exhaustGroup=new THREE.Group();exhaustGroup.position.set(.72,.48,-2.65);dynoRoom.add(exhaustGroup);
+ // Keep the extraction hose completely outside the 206's glass and body silhouette.
+ const exhaustGroup=new THREE.Group();exhaustGroup.position.set(3.05,.58,-2.85);dynoRoom.add(exhaustGroup);
  const tailCoupler=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.62,20),exhaustDark);tailCoupler.rotation.x=Math.PI/2;tailCoupler.position.z=.28;exhaustGroup.add(tailCoupler);
  const hoseA=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1.0,20),exhaustMat);hoseA.rotation.x=-Math.PI/2;hoseA.position.set(0,.12,.92);exhaustGroup.add(hoseA);
  const hoseB=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1.35,20),exhaustMat);hoseB.rotation.z=-Math.PI/2;hoseB.position.set(0,.75,1.55);exhaustGroup.add(hoseB);
