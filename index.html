@@ -585,7 +585,7 @@ console.info('Decorative vegetation reduced', {found:vegetationRoots.length,remo
       material=physical;
      }
      for(const map of [material.map,material.normalMap,material.roughnessMap,material.bumpMap]){
-      if(map){map.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),16);map.needsUpdate=true;}
+      if(map){map.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),isMobileGPU?8:16);map.needsUpdate=true;}
      }
      return material;
     };
@@ -1452,7 +1452,7 @@ renderer.domElement.addEventListener('pointercancel',stopCameraDrag);
 renderer.domElement.addEventListener('lostpointercapture',stopCameraDrag);
 function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
-let shadowRefreshFrame=0;
+let shadowRefreshFrame=0,suspensionSampleFrame=0;
 function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);if(++shadowRefreshFrame%3===0)sun.shadow.needsUpdate=true;
  if(isMobileGPU){qualityFrames++;if(qualityFrames>=90){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<29)nextScale=Math.max(1.0,renderScale-.10);else if(fps>52)nextScale=Math.min(1.6,renderScale+.05);if(nextScale!==renderScale){renderScale=Number(nextScale.toFixed(2));resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
  if(started){
@@ -1519,14 +1519,19 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    const suspensionPivots=[...peugeot206FrontWheels,...peugeot206RearWheels];
    const wheelContacts=[];
    car.updateMatrixWorld(true);
+   const refreshSuspensionSamples=(++suspensionSampleFrame%3===0);
    for(const pivot of suspensionPivots){
-    const wheelWorld=pivot.getWorldPosition(new THREE.Vector3());
-    const rayOrigin=new THREE.Vector3(wheelWorld.x,Math.max(3.2,wheelWorld.y+2.2),wheelWorld.z);
-    const rayDirection=new THREE.Vector3(0,-1,0);
-    cityRaycaster.set(rayOrigin,rayDirection);cityRaycaster.near=0;cityRaycaster.far=6;
-    let surfaceY=-.16;
-    if(cityMapReady&&cityMap){const surfaceHits=cityRaycaster.intersectObject(cityMap,true);if(surfaceHits.length)surfaceY=surfaceHits[0].point.y;}
-    wheelContacts.push({pivot,surfaceDelta:THREE.MathUtils.clamp(surfaceY-(-.16),-.04,.32)});
+    let surfaceDelta=pivot.userData.cachedSurfaceDelta;
+    if(refreshSuspensionSamples||surfaceDelta===undefined){
+     const wheelWorld=pivot.getWorldPosition(new THREE.Vector3());
+     const rayOrigin=new THREE.Vector3(wheelWorld.x,Math.max(3.2,wheelWorld.y+2.2),wheelWorld.z);
+     cityRaycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));cityRaycaster.near=0;cityRaycaster.far=6;
+     let surfaceY=-.16;
+     if(cityMapReady&&cityMap){const surfaceHits=cityRaycaster.intersectObject(cityMap,true);if(surfaceHits.length)surfaceY=surfaceHits[0].point.y;}
+     surfaceDelta=THREE.MathUtils.clamp(surfaceY-(-.16),-.04,.32);
+     pivot.userData.cachedSurfaceDelta=surfaceDelta;
+    }
+    wheelContacts.push({pivot,surfaceDelta});
    }
    const meanHeight=wheelContacts.reduce((sum,c)=>sum+c.surfaceDelta,0)/wheelContacts.length;
    const bodyTarget=THREE.MathUtils.clamp(meanHeight,0,.34);
