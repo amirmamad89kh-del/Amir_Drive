@@ -284,7 +284,7 @@ const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
-let renderScale=isMobileGPU?1.25:1.8;
+let renderScale=isMobileGPU?1.5:1.8;
 let qualityFrames=0,qualitySampleStart=performance.now();
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x8998ad,0x30382f,.78));
@@ -1201,27 +1201,44 @@ const peugeot206LoadSuccess=async gltf=>{
   // Build one centered, correctly oriented template from the uploaded Diska model.
    // The source GLB has a large scene offset, so bake its world transform and
    // recenter the geometry before fitting it to each of the four real wheel hubs.
-   let diskaTemplateGeometry=null,diskaTemplateSize=null;
+   let diskaTemplateParts=[],diskaTemplateSize=null;
    try{
     if(diskaGltfScene){
      diskaGltfScene.updateMatrixWorld(true);
      const sourceRim=diskaGltfScene.getObjectByName('Circle.002');
-     if(sourceRim?.isMesh&&sourceRim.geometry){
-      diskaTemplateGeometry=sourceRim.geometry.clone();
-      diskaTemplateGeometry.applyMatrix4(sourceRim.matrixWorld);
-      diskaTemplateGeometry.computeBoundingBox();
-      const sourceBox=diskaTemplateGeometry.boundingBox;
-      const sourceCenter=sourceBox.getCenter(new THREE.Vector3());
-      diskaTemplateSize=sourceBox.getSize(new THREE.Vector3());
-      diskaTemplateGeometry.translate(-sourceCenter.x,-sourceCenter.y,-sourceCenter.z);
-      if(!Number.isFinite(diskaTemplateSize.x+diskaTemplateSize.y+diskaTemplateSize.z)||Math.max(diskaTemplateSize.y,diskaTemplateSize.z)<0.01){
-       diskaTemplateGeometry.dispose();diskaTemplateGeometry=null;diskaTemplateSize=null;
+     if(sourceRim){
+      const sourceBox=new THREE.Box3();
+      sourceRim.traverse(sourcePart=>{
+       if(!sourcePart.isMesh||!sourcePart.geometry)return;
+       const geometry=sourcePart.geometry.clone();
+       geometry.applyMatrix4(sourcePart.matrixWorld);
+       geometry.computeBoundingBox();
+       if(geometry.boundingBox)sourceBox.union(geometry.boundingBox);
+       const materials=(Array.isArray(sourcePart.material)?sourcePart.material:[sourcePart.material]).map(material=>{
+        const m=material.clone();
+        if(m.color)m.color.set(0x111318);
+        if('metalness' in m)m.metalness=.94;
+        if('roughness' in m)m.roughness=.22;
+        if('envMapIntensity' in m)m.envMapIntensity=1.6;
+        m.side=THREE.DoubleSide;m.needsUpdate=true;return m;
+       });
+       diskaTemplateParts.push({geometry,materials});
+      });
+      if(!sourceBox.isEmpty()){
+       const sourceCenter=sourceBox.getCenter(new THREE.Vector3());
+       diskaTemplateSize=sourceBox.getSize(new THREE.Vector3());
+       for(const part of diskaTemplateParts)part.geometry.translate(-sourceCenter.x,-sourceCenter.y,-sourceCenter.z);
+      }
+      if(!diskaTemplateParts.length||!diskaTemplateSize||!Number.isFinite(diskaTemplateSize.x+diskaTemplateSize.y+diskaTemplateSize.z)||Math.max(diskaTemplateSize.y,diskaTemplateSize.z)<.01){
+       for(const part of diskaTemplateParts)part.geometry.dispose();
+       diskaTemplateParts=[];diskaTemplateSize=null;
       }
      }
     }
    }catch(rimTemplateError){
     console.warn('Diska template preparation failed; retaining original wheel faces.',rimTemplateError);
-    diskaTemplateGeometry?.dispose();diskaTemplateGeometry=null;diskaTemplateSize=null;
+    for(const part of diskaTemplateParts)part.geometry.dispose();
+    diskaTemplateParts=[];diskaTemplateSize=null;
    }
    peugeot206Wheels.length=0;
   peugeot206FrontWheels.length=0;
@@ -1258,25 +1275,28 @@ const peugeot206LoadSuccess=async gltf=>{
    wheelAssembly.visible=true;
    wheelAssembly.traverse(part=>{if(part.isMesh){part.visible=true;part.frustumCulled=false;part.castShadow=true;part.receiveShadow=true;}});
     // The centered Diska face is oriented along X, matching the Peugeot axle.
-    if(diskaTemplateGeometry&&diskaTemplateSize){
+    if(diskaTemplateParts.length&&diskaTemplateSize){
      try{
-      const targetDiameter=Math.max(wheelSize.y,wheelSize.z)*0.88;
+      const targetDiameter=Math.max(wheelSize.y,wheelSize.z)*0.90;
       const sourceDiameter=Math.max(diskaTemplateSize.y,diskaTemplateSize.z);
       const fitScale=targetDiameter/sourceDiameter;
       if(Number.isFinite(fitScale)&&fitScale>0.001&&fitScale<10){
-       const fittedGeometry=diskaTemplateGeometry.clone();
-       fittedGeometry.scale(fitScale,fitScale,fitScale);
-       const fittedRim=new THREE.Mesh(fittedGeometry,new THREE.MeshStandardMaterial({
-        color:0x111318,metalness:0.92,roughness:0.24,vertexColors:false,
-        side:THREE.DoubleSide
-       }));
-       fittedRim.name='DISKA_BLACK_RIM_'+wheelAssembly.name.slice(-2);
-       fittedRim.castShadow=true;fittedRim.receiveShadow=true;fittedRim.frustumCulled=false;
-       rollPivot.add(fittedRim);
-       console.info('Diska rim fitted',{wheel:wheelAssembly.name,diameter:targetDiameter,scale:fitScale});
+       const fittedRimGroup=new THREE.Group();
+       fittedRimGroup.name='DISKA_BLACK_RIM_'+wheelAssembly.name.slice(-2);
+       for(const part of diskaTemplateParts){
+        const fittedGeometry=part.geometry.clone();
+        fittedGeometry.scale(fitScale,fitScale,fitScale);
+        const fittedMaterial=part.materials.length===1?part.materials[0].clone():part.materials.map(m=>m.clone());
+        const fittedMesh=new THREE.Mesh(fittedGeometry,fittedMaterial);
+        fittedMesh.castShadow=true;fittedMesh.receiveShadow=true;fittedMesh.frustumCulled=false;
+        fittedRimGroup.add(fittedMesh);
+       }
+       fittedRimGroup.renderOrder=2;
+       rollPivot.add(fittedRimGroup);
+       console.info('Diska rim fitted',{wheel:wheelAssembly.name,diameter:targetDiameter,scale:fitScale,parts:diskaTemplateParts.length});
       }else console.warn('Diska rim scale rejected for wheel',wheelAssembly.name,fitScale);
      }catch(rimFitError){console.warn('Diska rim fit failed for wheel',wheelAssembly.name,rimFitError);}
-    }else console.warn('Diska rim template unavailable; original wheel face retained',wheelAssembly.name);
+    }else console.warn('Diska template unavailable; original wheel face retained',wheelAssembly.name);
    peugeot206Wheels.push(rollPivot);
    if(/_(FR|FL)$/.test(wheelAssembly.name))peugeot206FrontWheels.push(steerPivot);
    else if(/_(RR|RL)$/.test(wheelAssembly.name))peugeot206RearWheels.push(steerPivot);
@@ -1454,7 +1474,7 @@ function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
 let shadowRefreshFrame=0,suspensionSampleFrame=0;
 function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);if(++shadowRefreshFrame%3===0)sun.shadow.needsUpdate=true;
- if(isMobileGPU){qualityFrames++;if(qualityFrames>=90){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<29)nextScale=Math.max(1.0,renderScale-.10);else if(fps>52)nextScale=Math.min(1.6,renderScale+.05);if(nextScale!==renderScale){renderScale=Number(nextScale.toFixed(2));resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
+ if(isMobileGPU){qualityFrames++;if(qualityFrames>=90){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<30)nextScale=Math.max(1.0,renderScale-.10);else if(fps>54)nextScale=Math.min(1.8,renderScale+.05);if(nextScale!==renderScale){renderScale=Number(nextScale.toFixed(2));resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
  if(started){
   const driveEnabled=(gearMode==='D'||gearMode==='R');
   if(brake)speed=Math.max(0,speed-115*dt);
