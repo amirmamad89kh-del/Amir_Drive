@@ -682,6 +682,54 @@ const vegetationRoots=vegetationNodes.filter(node=>!vegetationNodes.some(other=>
 const vegetationToRemove=vegetationRoots.filter((node,index)=>index%2===1);
 for(const node of vegetationToRemove){if(node.parent)node.parent.remove(node);}
 console.info('Decorative vegetation reduced', {found:vegetationRoots.length,removed:vegetationToRemove.length,remaining:vegetationRoots.length-vegetationToRemove.length});
+
+// Replace the map's named tree roots with the CC0-friendly-to-use realistic
+// deciduous tree asset hosted in the MIT-licensed GTR_Framework repository.
+// The original tree roots stay visible if the external model cannot be loaded.
+const AMIR_GREEN_TREE_URL='https://raw.githubusercontent.com/jagenjo/GTR_Framework/master/data/prefabs/tree.glb';
+const treePlacements=vegetationRoots.map(node=>{
+ try{
+  node.updateWorldMatrix(true,false);
+  const bounds=safeObjectBounds(node),size=bounds.getSize(new THREE.Vector3());
+  return {
+   node,
+   position:new THREE.Vector3((bounds.min.x+bounds.max.x)*.5,bounds.min.y,(bounds.min.z+bounds.max.z)*.5),
+   quaternion:node.getWorldQuaternion(new THREE.Quaternion()),
+   height:size.y
+  };
+ }catch(error){console.warn('Could not capture old tree placement',node.name,error);return null;}
+}).filter(entry=>entry&&Number.isFinite(entry.height)&&entry.height>.35);
+new GLTFLoader().load(AMIR_GREEN_TREE_URL,gltf=>{
+ try{
+  const treeSource=gltf.scene;
+  treeSource.updateMatrixWorld(true);
+  const sourceBounds=safeObjectBounds(treeSource);
+  const sourceHeight=sourceBounds.getSize(new THREE.Vector3()).y;
+  const mapScale=cityMap.getWorldScale(new THREE.Vector3()).y;
+  if(!Number.isFinite(sourceHeight)||sourceHeight<=0||!Number.isFinite(mapScale)||mapScale<=0)throw new Error('Invalid replacement tree dimensions');
+  const parentQuaternion=cityMap.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const replacements=[];
+  for(let i=0;i<treePlacements.length;i++){
+   const entry=treePlacements[i];
+   const clone=treeSource.clone(true);
+   const variation=.90+((i*17)%13)*.018;
+   const localScale=(entry.height*variation)/(sourceHeight*mapScale);
+   clone.scale.setScalar(localScale);
+   const localPosition=cityMap.worldToLocal(entry.position.clone());
+   localPosition.y-=sourceBounds.min.y*localScale;
+   clone.position.copy(localPosition);
+   clone.quaternion.copy(parentQuaternion).multiply(entry.quaternion);
+   clone.rotation.y+=(i%7)*.41;
+   clone.name='AMIR_REALISTIC_GREEN_TREE_'+String(i+1);
+   clone.traverse(part=>{if(part.isMesh){part.castShadow=false;part.receiveShadow=true;}});
+   replacements.push(clone);
+  }
+  for(const entry of treePlacements){if(entry.node.parent)entry.node.parent.remove(entry.node);}
+  for(const tree of replacements)cityMap.add(tree);
+  cityMap.updateMatrixWorld(true);
+  console.info('Natural green trees replaced successfully', {source:AMIR_GREEN_TREE_URL,placed:replacements.length});
+ }catch(error){console.error('Green tree replacement setup failed; original city trees were retained where possible.',error);}
+},undefined,error=>console.error('Green tree model could not be loaded; keeping original city vegetation.',error));
 // Build yellow-black speed bumps on road meshes, prioritising positions just before detected crossroads.
  const speedBumpCanvas=document.createElement('canvas');
  speedBumpCanvas.width=512;speedBumpCanvas.height=128;
