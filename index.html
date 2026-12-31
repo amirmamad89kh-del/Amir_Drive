@@ -1238,8 +1238,11 @@ const peugeot206LoadSuccess=async gltf=>{
    steerPivot.add(rollPivot);
    // Replace only the old wheel face; retain the original tire, sidewall and tread.
    if(diskaGltfScene){
-    const oldDisk=wheelMeshes.find(mesh=>/disk-material/i.test(String(mesh.name||'')));
-    if(oldDisk)oldDisk.visible=false;
+    // Hide every exported original wheel-face mesh, not just the first match.
+    // This prevents one side from retaining the factory rim.
+    for(const oldDisk of wheelMeshes){
+     if(/disk-material/i.test(String(oldDisk.name||'')))oldDisk.visible=false;
+    }
     const rim=diskaGltfScene.clone(true);
     rim.updateMatrixWorld(true);
     const rimBounds=new THREE.Box3().setFromObject(rim);
@@ -1252,6 +1255,12 @@ const peugeot206LoadSuccess=async gltf=>{
      rim.position.copy(rimCenter).multiplyScalar(-rimScale);
      rim.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
      rollPivot.add(rim);
+     // Add the reverse-facing copy so the alloy face is visible from both
+     // the left and right sides of the vehicle.
+     const reverseRim=rim.clone(true);
+     reverseRim.rotation.y=Math.PI;
+     reverseRim.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
+     rollPivot.add(reverseRim);
     }else console.warn('Diska model has invalid dimensions; original rim retained.');
    }
    for(const mesh of wheelMeshes)rollPivot.attach(mesh);
@@ -1508,7 +1517,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    const meanHeight=wheelContacts.reduce((sum,c)=>sum+c.surfaceDelta,0)/wheelContacts.length;
    const bodyTarget=THREE.MathUtils.clamp(meanHeight,0,.34);
    car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,bodyTarget,13,dt);
-   car.position.y=car.userData.suspensionY;
+   car.position.y=car.userData.suspensionY-.06;
    const frontHeight=(wheelContacts[0].surfaceDelta+wheelContacts[1].surfaceDelta)*.5;
    const rearHeight=(wheelContacts[2].surfaceDelta+wheelContacts[3].surfaceDelta)*.5;
    const leftHeight=(wheelContacts[0].surfaceDelta+wheelContacts[2].surfaceDelta)*.5;
