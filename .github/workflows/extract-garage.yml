@@ -2,9 +2,6 @@ name: Extract garage model
 on:
   push:
     branches: [main]
-    paths:
-      - 'car-garage-gray-brighter.zip'
-      - '.github/workflows/extract-garage.yml'
   workflow_dispatch:
 permissions:
   contents: write
