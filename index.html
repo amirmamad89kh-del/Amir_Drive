@@ -228,6 +228,9 @@ function assetLabel(url){
 }
 const amirOriginalGLTFLoad=GLTFLoader.prototype.load;
 GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
+ // Peugeot 206 has its own multi-host retry chain. A failed first URL
+ // must not remain in the global failed-assets list if a mirror succeeds.
+ if(String(url).includes('peugeot-206'))return amirOriginalGLTFLoad.call(this,url,onLoad,onProgress,onError);
  let resolveTask,rejectTask;
  const task=new Promise((resolve,reject)=>{resolveTask=resolve;rejectTask=reject;});
  task.catch(()=>{});
@@ -1314,11 +1317,20 @@ const peugeot206LoadFailure=error=>{
   if(progress.total>0)setLoadingStatus('دریافت پژو ۲۰۶: '+Math.round(progress.loaded/progress.total*100)+'٪');
  },fallbackError=>{
   if(peugeot206LoadDone)return;
-  peugeot206LoadDone=true;peugeot206Ready=false;peugeot206Model.visible=false;
-  let warning=document.getElementById('car-load-notice');
-  if(!warning){warning=document.createElement('div');warning.id='car-load-notice';warning.style.cssText='position:fixed;top:52px;left:12px;z-index:9999;background:#8b1028;color:white;padding:10px;border-radius:8px;font:12px Tahoma';document.body.appendChild(warning);}
-  const detail=fallbackError?.message||error?.message||'خطای دریافت فایل';
-  warning.textContent='دریافت فایل پژو ۲۰۶ ناموفق بود: '+detail;
+  console.warn('Raw GitHub mirror failed; trying CDN mirror',fallbackError);
+  setLoadingStatus('مسیر دوم پاسخ نداد؛ در حال دریافت پژو ۲۰۶ از آینه سوم…');
+  const peugeot206CdnUrl='https://cdn.jsdelivr.net/gh/amirmamad89kh-del/Amir_Drive@main/peugeot-206.glb';
+  peugeot206Loader.load(peugeot206CdnUrl,peugeot206LoadSuccess,progress=>{
+   if(progress.total>0)setLoadingStatus('دریافت پژو ۲۰۶ از آینه سوم: '+Math.round(progress.loaded/progress.total*100)+'٪');
+  },cdnError=>{
+   if(peugeot206LoadDone)return;
+   peugeot206LoadDone=true;peugeot206Ready=false;peugeot206Model.visible=false;
+   let warning=document.getElementById('car-load-notice');
+   if(!warning){warning=document.createElement('div');warning.id='car-load-notice';warning.style.cssText='position:fixed;top:52px;left:12px;z-index:9999;background:#8b1028;color:white;padding:10px;border-radius:8px;font:12px Tahoma';document.body.appendChild(warning);}
+   const detail=cdnError?.message||fallbackError?.message||error?.message||'خطای دریافت فایل';
+   warning.textContent='دریافت پژو ۲۰۶ از هر سه مسیر ناموفق بود: '+detail;
+   setLoadingStatus('بارگذاری پژو ۲۰۶ ناموفق بود؛ سایر ماشین‌ها آماده‌اند.');
+  });
  });
 };
 const peugeot206RetryTimer=setTimeout(()=>{
