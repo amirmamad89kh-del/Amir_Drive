@@ -286,9 +286,10 @@ const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
 let renderScale=isMobileGPU?1.35:1.8;
 let qualityFrames=0,qualitySampleStart=performance.now(),adaptiveQualityLevel=0;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0x8998ad,0x30382f,.78));
-const sun=new THREE.DirectionalLight(0xffc58b,1.35);sun.position.set(-45,38,35);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1024:2048,isMobileGPU?1024:2048);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=1;sun.shadow.camera.far=240;sun.shadow.bias=-0.00022;sun.shadow.normalBias=.018;sun.shadow.radius=6;scene.add(sun);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xb9d7ef,0x46513a,1.05));
+scene.add(new THREE.AmbientLight(0xffffff,.28));
+const sun=new THREE.DirectionalLight(0xffd6a0,2.05);sun.position.set(-45,38,35);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1024:2048,isMobileGPU?1024:2048);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=1;sun.shadow.camera.far=240;sun.shadow.bias=-0.00022;sun.shadow.normalBias=.018;sun.shadow.radius=6;scene.add(sun);
 // Soft studio reflection environment for metallic car paint and clear headlamp lenses.
 const carStudioCanvas=document.createElement('canvas');carStudioCanvas.width=1024;carStudioCanvas.height=512;
 const carStudioCtx=carStudioCanvas.getContext('2d');
@@ -893,10 +894,12 @@ function setupUniversalSteeringWheels(model,kind){
 function configureCarGlassAndInterior(model,kind,dims){
  // Individual cockpit placement for each normalized car model.
  const cameraSetup={
-  purple:{x:-.20,y:.57,z:-.16,lookY:.53,lookZ:.48},
-  camaro:{x:-.21,y:.59,z:-.17,lookY:.54,lookZ:.48},
-  peugeot206:{x:-.20,y:.57,z:-.16,lookY:.52,lookZ:.46}
- }[kind]||{x:-.20,y:.57,z:-.16,lookY:.53,lookZ:.47};
+  // Driver eye point: move behind the steering wheel and align the view with the windshield.
+  // The camera is attached to the chassis heading, never to the steering-wheel rotation.
+  purple:{x:.05,y:.59,z:.20,lookY:.54,lookZ:.58},
+  camaro:{x:.05,y:.60,z:.20,lookY:.55,lookZ:.59},
+  peugeot206:{x:.05,y:.59,z:.20,lookY:.54,lookZ:.58}
+ }[kind]||{x:.05,y:.59,z:.20,lookY:.54,lookZ:.58};
  const interiorX=cameraSetup.x*dims.x;
  window.__amirInteriorCameras=window.__amirInteriorCameras||{};
  window.__amirInteriorCameras[kind]={
@@ -1484,7 +1487,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
  // Keep interior camera mode while dragging; orbit around the cabin viewpoint instead of switching outside.
  if((!started&&!garageGroup.visible)||e.target.closest?.('button'))return;
  draggingCamera=true;interiorDrag=cameraMode==='interior';lastPointerX=e.clientX;lastPointerY=e.clientY;
- if(interiorDrag){orbitYaw=0;orbitPitch=0;}else cameraMode='orbit';
+ if(interiorDrag){orbitYaw=0;orbitPitch=0;draggingCamera=false;return;}else cameraMode='orbit';
  try{renderer.domElement.setPointerCapture(e.pointerId)}catch(_){}
 });
 renderer.domElement.addEventListener('pointermove',e=>{
