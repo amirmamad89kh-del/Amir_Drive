@@ -385,9 +385,7 @@ garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
  }catch(error){console.warn('Garage planar reflection skipped',error)}
  finally{garageFloor.visible=oldVisible;activeRenderer.setRenderTarget(oldTarget);activeRenderer.xr.enabled=oldXr;activeRenderer.shadowMap.autoUpdate=oldShadow;garageReflectionBusy=false;}
 };
-const garageWallMat=new THREE.MeshStandardMaterial({color:0x777b80,roughness:.88});function garageWall(w,h,d,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),garageWallMat);m.position.set(x,y,z);garageGroup.add(m)}garageWall(90,16,1,0,8,-17);garageWall(1,16,36,-22,8,0);garageWall(1,16,36,22,8,0);
-const garageCeiling=new THREE.Mesh(new THREE.PlaneGeometry(44,36),new THREE.MeshStandardMaterial({color:0x252a31,roughness:.9}));garageCeiling.rotation.x=Math.PI/2;garageCeiling.position.y=15;garageGroup.add(garageCeiling);
-const garageLightMat=new THREE.MeshBasicMaterial({color:0xd9edff});for(const x of [-12,-4,4,12]){const strip=new THREE.Mesh(new THREE.BoxGeometry(.32,.08,10),garageLightMat);strip.position.set(x,14.88,-1);garageGroup.add(strip);const light=new THREE.PointLight(0xc9e5ff,85,32,2);light.position.set(x,13.8,0);garageGroup.add(light)}for(const x of [-19,19]){const pillar=new THREE.Mesh(new THREE.BoxGeometry(.35,13,.35),new THREE.MeshStandardMaterial({color:0x555d66,metalness:.55,roughness:.38}));pillar.position.set(x,6.5,-8);garageGroup.add(pillar)}const garageLineMat=new THREE.MeshBasicMaterial({color:0xb12b5d});for(const x of [-5.5,5.5]){const line=new THREE.Mesh(new THREE.BoxGeometry(.09,.025,23),garageLineMat);line.position.set(x,-.095,-1);garageGroup.add(line)}
+// Open dyno / ECU-remap bay is added after the imported shell loads.
 // Load the garage model, then remove the complete blue Subaru vehicle node by its normalized exact name.
 new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  const uploadedGarage=gltf.scene;
@@ -410,7 +408,60 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  catch(boundsError){console.warn('Uploaded garage bounds check skipped',boundsError);}
  for(const oldPart of garageGroup.children)oldPart.visible=false;
  garageGroup.add(uploadedGarage);
- console.info('AMIR DRIVE: cleaned supplied garage model activated');
+ // Open dyno / ECU-remap bay: clean sightlines, no freestanding columns.
+ const dynoRoom=new THREE.Group();garageGroup.add(dynoRoom);
+ const wallMat=new THREE.MeshStandardMaterial({color:0x171d25,roughness:.82,metalness:.18});
+ const floorMat=new THREE.MeshStandardMaterial({color:0x343b43,roughness:.42,metalness:.42});
+ const trimMat=new THREE.MeshStandardMaterial({color:0xc52245,metalness:.55,roughness:.32});
+ const metalMat=new THREE.MeshStandardMaterial({color:0x111820,metalness:.78,roughness:.3});
+ const deckMat=new THREE.MeshStandardMaterial({color:0x303b46,metalness:.72,roughness:.38});
+ const rollerMat=new THREE.MeshStandardMaterial({color:0x89939d,metalness:.94,roughness:.2});
+ function bayBox(w,h,d,x,y,z,mat){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);dynoRoom.add(mesh);return mesh;}
+ bayBox(24,8,.35,0,4,-11.8,wallMat);
+ bayBox(.35,8,23,-11.8,4,-.2,wallMat);
+ bayBox(.35,8,23,11.8,4,-.2,wallMat);
+ const bayFloor=new THREE.Mesh(new THREE.PlaneGeometry(24,24),floorMat);bayFloor.rotation.x=-Math.PI/2;bayFloor.position.set(0,-.13,0);bayFloor.receiveShadow=true;dynoRoom.add(bayFloor);
+ bayBox(23.5,.10,.12,0,1.05,-11.58,trimMat);
+ for(const x of [-8,-4,0,4,8]){
+  bayBox(.13,.07,8,x,7.75,-1.2,new THREE.MeshBasicMaterial({color:0xe6f3ff}));
+  const light=new THREE.PointLight(0xc8e5ff,34,18,2);light.position.set(x,7.1,-1.2);dynoRoom.add(light);
+ }
+ const signCanvas=document.createElement('canvas');signCanvas.width=1024;signCanvas.height=256;
+ const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#101720';signCtx.fillRect(0,0,1024,256);
+ signCtx.fillStyle='#d9274c';signCtx.fillRect(0,0,18,256);
+ signCtx.font='900 92px Arial';signCtx.fillStyle='#f3f6fa';signCtx.fillText('DYNO  /  ECU REMAP',48,158);
+ signCtx.font='700 30px Arial';signCtx.fillStyle='#9eabb9';signCtx.fillText('AMIR DRIVE PERFORMANCE BAY',52,207);
+ const signTexture=new THREE.CanvasTexture(signCanvas);
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(8.4,2.1),new THREE.MeshBasicMaterial({map:signTexture}));
+ sign.position.set(0,5.25,-11.58);dynoRoom.add(sign);
+ // Low-profile chassis dynamometer with four steel rollers.
+ bayBox(4.8,.22,7.6,0,-.015,0,metalMat);
+ bayBox(4.45,.10,7.15,0,.145,0,deckMat);
+ for(const z of [-1.35,-.92,.92,1.35]){
+  const roller=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,1.85,24),rollerMat);
+  roller.rotation.z=Math.PI/2;roller.position.set(0,.245,z);dynoRoom.add(roller);
+ }
+ for(const x of [-2.18,2.18])bayBox(.07,.06,7.1,x,.22,0,trimMat);
+ const rampMat=new THREE.MeshStandardMaterial({color:0x202a34,metalness:.7,roughness:.4});
+ for(const z of [-4.05,4.05]){const ramp=bayBox(4.45,.12,.95,0,-.045,z,rampMat);ramp.rotation.x=z<0?-.08:.08;}
+ // Four red restraint straps, secured from deck anchors to the wheel corners.
+ const strapMat=new THREE.MeshStandardMaterial({color:0xc51f3d,metalness:.12,roughness:.72});
+ const strapDarkMat=new THREE.MeshStandardMaterial({color:0x151a20,metalness:.25,roughness:.68});
+ for(const side of [-1,1])for(const axle of [-1,1]){
+  const a=new THREE.Vector3(side*1.85,.29,axle*1.75),b=new THREE.Vector3(side*.82,.48,axle*1.08),delta=b.clone().sub(a);
+  const strap=new THREE.Mesh(new THREE.BoxGeometry(.105,.025,delta.length()),strapMat);
+  strap.position.copy(a).add(b).multiplyScalar(.5);
+  strap.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),delta.clone().normalize());dynoRoom.add(strap);
+  const edge=new THREE.Mesh(new THREE.BoxGeometry(.018,.029,delta.length()),strapDarkMat);
+  edge.position.copy(strap.position).add(new THREE.Vector3(.055,0,0));edge.quaternion.copy(strap.quaternion);dynoRoom.add(edge);
+  const hook=new THREE.Mesh(new THREE.TorusGeometry(.11,.025,8,16),rollerMat);
+  hook.position.copy(a);hook.rotation.y=Math.PI/2;dynoRoom.add(hook);
+ }
+ const consoleGroup=new THREE.Group();consoleGroup.position.set(3.45,0,-1.7);consoleGroup.rotation.y=-.18;dynoRoom.add(consoleGroup);
+ const consoleBody=new THREE.Mesh(new THREE.BoxGeometry(.85,1.35,.62),metalMat);consoleBody.position.y=.68;consoleGroup.add(consoleBody);
+ const consoleScreen=new THREE.Mesh(new THREE.PlaneGeometry(.68,.48),new THREE.MeshBasicMaterial({color:0x0b5d82}));
+ consoleScreen.position.set(0,1.02,.316);consoleGroup.add(consoleScreen);
+ console.info('AMIR DRIVE: open dyno bay, rollers and four restraint straps activated');
 },undefined,error=>{console.error('Supplied garage model failed to load; keeping the original garage fallback.',error);setLoadingStatus('بارگذاری گاراژ جدید ناموفق بود؛ گاراژ قبلی حفظ شد.');});
 // Load the uploaded downtown environment as the active driving map.
 const cityMapUrl='./3d-city-downtown-9-high.glb';
