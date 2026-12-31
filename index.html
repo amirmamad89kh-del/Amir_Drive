@@ -16,9 +16,12 @@
 button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filter:blur(8px);touch-action:none;user-select:none;-webkit-user-select:none;display:grid;place-items:center}
 .steer-btn{width:clamp(62px,10vh,88px);height:clamp(72px,12vh,104px);border-radius:16px;border:2px solid #dce5efaa;box-shadow:inset 0 0 0 3px #18283a;font-size:30px;font-weight:900;background:#101a29d9}
 .pedals{display:flex;align-items:flex-end;gap:12px}.controls>.pedals:first-child{gap:22px}
-.pedal{width:clamp(62px,11vh,96px);height:clamp(76px,13vh,112px);border-radius:18px;gap:3px;font-size:12px;font-weight:bold}
-.pedal svg{width:42%;height:42%}
-#gas{background:#176d52c9;border-color:#76d6b3aa}#brake{background:#9e243ac9;border-color:#ff8b9aaa}
+.pedal{width:clamp(62px,11vh,96px);height:clamp(76px,13vh,112px);border-radius:9px 9px 15px 15px;gap:3px;font-size:12px;font-weight:bold;position:relative;overflow:hidden;background:linear-gradient(145deg,#aeb8c3 0%,#596574 28%,#d6dde5 48%,#56616d 72%,#9aa5b0 100%);border:2px solid #d5dde6;box-shadow:inset 0 2px 5px #fff9,inset 0 -5px 8px #101722,0 5px 10px #0009;color:#101820;text-shadow:0 1px 0 #fff8}
+.pedal:before{content:"";position:absolute;inset:8px 7px 28px;border-radius:5px;background:repeating-linear-gradient(to bottom,#26313d 0 4px,#9da8b4 4px 7px);border:1px solid #e4eaf0aa;box-shadow:inset 0 2px 5px #0008}
+.pedal svg,.pedal span{position:relative;z-index:1}
+.pedal svg{width:36%;height:36%;stroke:#101820;filter:drop-shadow(0 1px 0 #fff8)}
+#gas{height:clamp(88px,15vh,126px);background:linear-gradient(145deg,#c5ced7,#64717e 55%,#e0e5eb);border-color:#e1e8ef}
+#brake{height:clamp(68px,11.5vh,96px);background:linear-gradient(145deg,#c5ced7,#64717e 55%,#e0e5eb);border-color:#e1e8ef}
 #drift{position:absolute;top:68px;right:14px;left:auto;bottom:auto;transform:none;width:clamp(54px,9vh,76px);height:clamp(54px,9vh,76px);border-radius:50%;font-size:11px;background:#9b6a1fc9}
 #headlight-toggle{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:clamp(54px,9vh,76px);height:clamp(54px,9vh,76px);border-radius:50%;background:#101b2bd9;border:1px solid #d7e7ff88;color:#e9f3ff;z-index:8;pointer-events:auto}#headlight-toggle[data-mode="1"]{background:#244a70;border-color:#9bd5ff;box-shadow:0 0 16px #6dbaff66}#headlight-toggle[data-mode="2"]{background:#41618a;border-color:#d6efff;box-shadow:0 0 22px #a8d8ff99}
 #camera-settings{position:relative;display:inline-flex;align-items:center;gap:8px;margin-right:8px;z-index:18;border:1px solid #ffffff55;border-radius:10px;background:#182536;color:#fff;padding:7px 10px;font-size:11px;font-weight:800;pointer-events:auto;touch-action:manipulation}#camera-menu{display:none;position:absolute;top:calc(100% + 7px);right:0;min-width:118px;padding:6px;border:1px solid #ffffff44;border-radius:12px;background:#07101fee;z-index:30;pointer-events:auto}#camera-menu.open{display:flex;flex-direction:column;gap:5px}#camera-menu button{border-radius:8px;padding:9px;background:#182536;font-size:11px}
@@ -1486,7 +1489,8 @@ document.addEventListener("click",e=>{if(!cameraMenu.contains(e.target)&&e.targe
 const gearButtons=[...document.querySelectorAll('.gear-option')];
 const gearGauge=document.querySelector('#gauge-gear');
 function setGear(next){
- if(speed>2.5)return;
+ // Gear selection is allowed while moving. The drivetrain first slows to a
+ // complete stop before changing travel direction, preventing instant reversal.
  gearMode=next;autoGear=1;rpmNow=850;
  gearButtons.forEach(b=>b.classList.toggle('active',b.dataset.gear===gearMode));
  gearGauge.textContent=gearMode==='D'?'D1':gearMode;
@@ -1546,9 +1550,18 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
  if(isMobileGPU){qualityFrames++;if(qualityFrames>=90){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<24)nextScale=1.0;else if(fps<30)nextScale=1.15;else if(fps<38)nextScale=1.25;else if(fps>53)nextScale=1.5;else if(fps>47)nextScale=1.4;if(Math.abs(nextScale-renderScale)>.01){renderScale=nextScale;resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
  if(started){
   const driveEnabled=(gearMode==='D'||gearMode==='R');
-  if(brake)speed=Math.max(0,speed-115*dt);
-  else if(gas&&driveEnabled)speed=Math.min(250+upgrades.speed*10+upgrades.gear*5,speed+(gearMode==='R'?32:(selectedCar==='peugeot206'?25:90))*(1+upgrades.accel*.08)*dt);
-  else speed=Math.max(0,speed-7*dt);
+  const requestedDirection=gearMode==='R'?-1:1;
+  if(typeof motionDirection==='undefined')motionDirection=1;
+  const changingDirection=driveEnabled&&requestedDirection!==motionDirection;
+  if(changingDirection){
+   speed=Math.max(0,speed-115*dt);
+   if(speed<=.05){speed=0;motionDirection=requestedDirection;}
+  }else if(brake)speed=Math.max(0,speed-115*dt);
+  else if(gas&&driveEnabled){
+   const speedLimit=gearMode==='R'?50:250+upgrades.speed*10+upgrades.gear*5;
+   const acceleration=gearMode==='R'?32:(selectedCar==='peugeot206'?25:90);
+   speed=Math.min(speedLimit,speed+acceleration*(1+upgrades.accel*.08)*dt);
+  }else speed=Math.max(0,speed-7*dt);
   const nitroActive=nitroHeld&&nitroUnlocked&&driveEnabled&&speed>0;if(nitroActive)speed=Math.min(300+upgrades.speed*10+upgrades.gear*5,speed+105*dt);for(let i=0;i<exhaustFlames.length;i++){const f=exhaustFlames[i];f.visible=nitroActive;f.scale.setScalar(nitroActive?(.75+Math.random()*.55):0.001)}
   if(gearMode==='P'||gearMode==='N')speed=Math.max(0,speed-38*dt);
   if(gearMode==='D'){
@@ -1556,7 +1569,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    if(wanted!==autoGear&&shiftTimer<=0){autoGear=wanted;shiftTimer=.32}
   }else if(gearMode==='R'||gearMode==='N'||gearMode==='P'){autoGear=0}
   shiftTimer=Math.max(0,shiftTimer-dt);
-  const direction=gearMode==='R'?-1:1;
+  const direction=motionDirection;
   const steerInput=steer||(left?-1:right?1:0);
   steeringVisual=THREE.MathUtils.damp(steeringVisual,steerInput,7.5,dt);
   // Keep the 206's cockpit steering wheel synchronized with the front tire angle.
