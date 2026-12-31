@@ -1275,7 +1275,10 @@ const peugeot206LoadSuccess=async gltf=>{
     // The centered Diska face is oriented along X, matching the Peugeot axle.
     if(diskaTemplateParts.length&&diskaTemplateSize){
      try{
-      const targetDiameter=Math.max(wheelSize.y,wheelSize.z)*0.94;
+      // The uploaded disc must sit inside the rubber tire, not match its outer diameter.
+      // Use a conservative 72% of the tire's measured outer diameter to keep the rim lip
+      // safely inside the sidewall even when the GLB bounds include tread protrusions.
+      const targetDiameter=Math.max(wheelSize.y,wheelSize.z)*0.72;
       const sourceDims=[diskaTemplateSize.x,diskaTemplateSize.y,diskaTemplateSize.z];
       const normalIndex={x:0,y:1,z:2}[diskaTemplateNormalAxis];
       const sourceDiameter=Math.max(...sourceDims.filter((value,index)=>index!==normalIndex));
@@ -1284,7 +1287,11 @@ const peugeot206LoadSuccess=async gltf=>{
        const fittedRimGroup=new THREE.Group();
        fittedRimGroup.name='DISKA_BLACK_RIM_'+wheelAssembly.name.slice(-2);
        const sourceNormal=new THREE.Vector3(diskaTemplateNormalAxis==='x'?1:0,diskaTemplateNormalAxis==='y'?1:0,diskaTemplateNormalAxis==='z'?1:0);
-       fittedRimGroup.quaternion.setFromUnitVectors(sourceNormal,new THREE.Vector3(1,0,0));
+       // Wheel faces must point outwards on both sides of the car.
+       // FR/RR are on +X and FL/RL are on -X in this vehicle model.
+       const wheelCode=String(wheelAssembly.name).slice(-2).toUpperCase();
+       const outwardNormal=(wheelCode==='FL'||wheelCode==='RL')?new THREE.Vector3(-1,0,0):new THREE.Vector3(1,0,0);
+       fittedRimGroup.quaternion.setFromUnitVectors(sourceNormal,outwardNormal);
        for(const part of diskaTemplateParts){
         const fittedGeometry=part.geometry.clone();
         fittedGeometry.scale(fitScale,fitScale,fitScale);
