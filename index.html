@@ -51,8 +51,8 @@ button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filt
 .loading-brand{position:absolute;top:max(13px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:3;display:block;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;direction:ltr;line-height:0}.loading-brand img{display:block;width:clamp(155px,28vw,250px);height:auto;max-height:76px;object-fit:contain;filter:drop-shadow(0 2px 5px #0009)}
 .startcard{position:relative;width:min(86vw,560px);padding:16px;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;backdrop-filter:none}
 .startcard h1,.loading-car,.loading-copy{display:none!important}
-.loading-track{position:fixed;left:0;right:0;bottom:0;width:100vw;height:34px;margin:0;padding:0;border-radius:0;overflow:hidden;background:linear-gradient(180deg,#020712,#102b49 48%,#06101f);border:0;border-top:1px solid #a9e8ffdd;box-shadow:0 -5px 22px #000b,0 0 12px #00aaff88,inset 0 2px 5px #000;z-index:82}.loading-track:before{content:'';position:absolute;inset:2px;border-radius:999px;border:1px solid #ffffff20;pointer-events:none;z-index:2}.loading-track:after{content:'';position:absolute;top:0;bottom:0;left:0;width:100%;background:linear-gradient(110deg,transparent 0%,#b9edff10 35%,#b9edff25 50%,transparent 65%);animation:trackSweep 3s ease-in-out infinite;pointer-events:none}.loading-track span{position:relative;display:block;width:0;height:100%;border-radius:0;background:linear-gradient(180deg,#baf5ff 0%,#38caff 17%,#078cff 48%,#0751d8 82%,#062d9b 100%);box-shadow:0 0 7px #9beaff,0 0 16px #00aaff,0 0 28px #006dff;transition:width 2.4s cubic-bezier(.16,1,.3,1);overflow:hidden}.loading-track span:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(125deg,#ffffff20 0 7px,transparent 7px 15px);animation:barStripes 1.1s linear infinite}.loading-track span:after{content:'';position:absolute;top:-40%;bottom:-40%;left:-30%;width:23%;background:linear-gradient(90deg,transparent,#ffffffdd,transparent);transform:skewX(-22deg);animation:loadingShine 1.35s linear infinite}@keyframes loadingShine{to{left:125%}}@keyframes barStripes{to{background-position:30px 0}}@keyframes trackSweep{0%,100%{opacity:.2;transform:translateX(-35%)}50%{opacity:.85;transform:translateX(35%)}}
-#loading-percent{position:fixed;left:0;right:0;bottom:0;height:34px;z-index:84;display:grid;place-items:center;text-align:center;margin:0 auto;color:#f4fbff;font-family:Arial,'Trebuchet MS',system-ui,sans-serif;font-size:clamp(16px,3.2vw,22px);font-weight:900;line-height:34px;letter-spacing:1px;font-variant-numeric:tabular-nums;text-shadow:0 0 9px #008cff,0 0 20px #006eff,0 3px 12px #000;direction:ltr;unicode-bidi:isolate;font-variant-numeric:lining-nums tabular-nums}
+.loading-track{position:fixed;left:15vw;bottom:max(9px,env(safe-area-inset-bottom));width:70vw;height:9px;margin:0;padding:0;border-radius:999px;overflow:hidden;background:linear-gradient(180deg,#020712,#102b49 48%,#06101f);border:1px solid #a9e8ff99;box-shadow:0 0 8px #00aaff55,inset 0 1px 3px #000;z-index:82}.loading-track:before{content:'';position:absolute;inset:1px;border-radius:999px;border:1px solid #ffffff20;pointer-events:none;z-index:2}.loading-track:after{content:'';position:absolute;top:0;bottom:0;left:0;width:100%;background:linear-gradient(110deg,transparent 0%,#b9edff10 35%,#b9edff25 50%,transparent 65%);animation:trackSweep 3s ease-in-out infinite;pointer-events:none}.loading-track span{position:relative;display:block;width:0;height:100%;border-radius:999px;background:linear-gradient(180deg,#baf5ff 0%,#38caff 17%,#078cff 48%,#0751d8 82%,#062d9b 100%);box-shadow:0 0 5px #9beaff,0 0 9px #00aaff;transition:width 2.4s cubic-bezier(.16,1,.3,1);overflow:hidden}@keyframes loadingShine{to{left:125%}}@keyframes barStripes{to{background-position:30px 0}}@keyframes trackSweep{0%,100%{opacity:.2;transform:translateX(-35%)}50%{opacity:.85;transform:translateX(35%)}}
+#loading-percent{position:fixed;left:0;right:0;bottom:0;left:15vw;right:15vw;bottom:max(9px,env(safe-area-inset-bottom));height:9px;z-index:84;display:grid;place-items:center;text-align:center;margin:0 auto;color:#f4fbff;font-family:Arial,'Trebuchet MS',system-ui,sans-serif;font-size:10px;font-weight:900;line-height:9px;letter-spacing:1px;font-variant-numeric:tabular-nums;text-shadow:0 0 9px #008cff,0 0 20px #006eff,0 3px 12px #000;direction:ltr;unicode-bidi:isolate;font-variant-numeric:lining-nums tabular-nums}
 #loading-status{display:none!important;width:min(92%,520px);min-height:22px;margin:8px auto 0;text-align:center;color:#e8f6ff;font:700 12px/1.8 Tahoma,Arial,sans-serif;text-shadow:0 2px 8px #000;overflow-wrap:anywhere}
 
 #start{display:none}
@@ -411,6 +411,19 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  uploadedGarage.position.set(0,0,0);
  uploadedGarage.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;const mats=Array.isArray(object.material)?object.material:[object.material];for(const mat of mats){if(mat&&mat.name==='Wallpaper Fleur'){mat.map=null;mat.color.setHex(0x777b80);mat.needsUpdate=true;}}}});
  uploadedGarage.updateMatrixWorld(true);
+ // Hide imported vertical support columns to open the dyno bay sightlines.
+ const removedGarageColumns=[];
+ uploadedGarage.traverse(object=>{
+  if(!object.isMesh)return;
+  try{
+   const box=safeObjectBounds(object),size=box.getSize(new THREE.Vector3());
+   const horizontal=Math.max(size.x,size.z);
+   const namedColumn=/(column|pillar|support.?post|garage.?post|ستون)/i.test(String(object.name||''));
+   const geometricColumn=size.y>2.25&&horizontal<1.55&&size.y>horizontal*2.0;
+   if(namedColumn||geometricColumn){object.visible=false;removedGarageColumns.push(String(object.name||'(unnamed)'));}
+  }catch(_){}
+ });
+ console.info('Garage columns hidden:',removedGarageColumns.length,removedGarageColumns.slice(0,20));
  try{const garageBounds=safeObjectBounds(uploadedGarage);console.info('Uploaded garage model ready',garageBounds.getSize(new THREE.Vector3()));}
  catch(boundsError){console.warn('Uploaded garage bounds check skipped',boundsError);}
  for(const oldPart of garageGroup.children)oldPart.visible=false;
@@ -441,16 +454,28 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  const signTexture=new THREE.CanvasTexture(signCanvas);
  const sign=new THREE.Mesh(new THREE.PlaneGeometry(8.4,2.1),new THREE.MeshBasicMaterial({map:signTexture}));
  sign.position.set(0,5.25,-11.58);dynoRoom.add(sign);
- // Low-profile chassis dynamometer with four steel rollers.
- bayBox(4.8,.22,7.6,0,-.015,0,metalMat);
- bayBox(4.45,.10,7.15,0,.145,0,deckMat);
- for(const z of [-1.35,-.92,.92,1.35]){
-  const roller=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,1.85,24),rollerMat);
-  roller.rotation.z=Math.PI/2;roller.position.set(0,.245,z);dynoRoom.add(roller);
+ // Front-wheel dynamometer: front axle on rollers, rear axle stays on the garage floor.
+ bayBox(4.8,.20,3.15,0,-.015,-1.65,metalMat);
+ bayBox(4.45,.10,2.9,0,.135,-1.65,deckMat);
+ for(const z of [-2.35,-1.82]){
+  const roller=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,1.85,28),rollerMat);
+  roller.rotation.z=Math.PI/2;roller.position.set(0,.235,z);dynoRoom.add(roller);
+  const ring=new THREE.Mesh(new THREE.CylinderGeometry(.205,.205,.045,28),trimMat);
+  ring.rotation.z=Math.PI/2;ring.position.set(0,.235,z-.12);dynoRoom.add(ring);
  }
- for(const x of [-2.18,2.18])bayBox(.07,.06,7.1,x,.22,0,trimMat);
+ for(const x of [-2.18,2.18])bayBox(.07,.06,2.85,x,.21,-1.65,trimMat);
  const rampMat=new THREE.MeshStandardMaterial({color:0x202a34,metalness:.7,roughness:.4});
- for(const z of [-4.05,4.05]){const ramp=bayBox(4.45,.12,.95,0,-.045,z,rampMat);ramp.rotation.x=z<0?-.08:.08;}
+ for(const z of [-3.45,.12]){const ramp=bayBox(4.45,.12,.72,0,-.045,z,rampMat);ramp.rotation.x=z<0?-.08:.08;}
+ // Exhaust extraction tube behind the rear bumper.
+ const exhaustMat=new THREE.MeshStandardMaterial({color:0x89949d,metalness:.88,roughness:.24});
+ const exhaustDark=new THREE.MeshStandardMaterial({color:0x171e26,metalness:.72,roughness:.34});
+ const exhaustGroup=new THREE.Group();exhaustGroup.position.set(.72,.48,3.0);dynoRoom.add(exhaustGroup);
+ const tailCoupler=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.62,20),exhaustDark);tailCoupler.rotation.x=Math.PI/2;tailCoupler.position.z=.28;exhaustGroup.add(tailCoupler);
+ const hoseA=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1.0,20),exhaustMat);hoseA.rotation.x=-Math.PI/2;hoseA.position.set(0,.12,.92);exhaustGroup.add(hoseA);
+ const hoseB=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1.35,20),exhaustMat);hoseB.rotation.z=-Math.PI/2;hoseB.position.set(0,.75,1.55);exhaustGroup.add(hoseB);
+ const hoseEnd=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,.12,20),exhaustDark);hoseEnd.rotation.z=-Math.PI/2;hoseEnd.position.set(0,.75,2.22);exhaustGroup.add(hoseEnd);
+ const ribMat=new THREE.MeshStandardMaterial({color:0x303943,metalness:.6,roughness:.48});
+ for(let i=0;i<8;i++){const rib=new THREE.Mesh(new THREE.TorusGeometry(.165,.018,6,20),ribMat);rib.rotation.x=Math.PI/2;rib.position.set(0,.12,.5+i*.11);exhaustGroup.add(rib);}
  // Four red restraint straps, secured from deck anchors to the wheel corners.
  const strapMat=new THREE.MeshStandardMaterial({color:0xc51f3d,metalness:.12,roughness:.72});
  const strapDarkMat=new THREE.MeshStandardMaterial({color:0x151a20,metalness:.25,roughness:.68});
