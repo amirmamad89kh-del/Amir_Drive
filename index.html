@@ -409,6 +409,8 @@ const garageLightMat=new THREE.MeshBasicMaterial({color:0xd9edff});for(const x o
 // Replace the procedural garage with the supplied detailed single-bay garage model.
 new GLTFLoader().load('./garage/car.gltf',gltf=>{
  const uploadedGarage=gltf.scene;
+ // The garage GLTF includes a blue Subaru display car; hide that embedded node.
+ uploadedGarage.traverse(object=>{if(String(object.name||'').trim()==='Subaru Rally Car')object.visible=false;});
  uploadedGarage.name='AMIR_UPLOADED_GARAGE';
  uploadedGarage.scale.setScalar(1.65);
  uploadedGarage.position.set(0,0,0);
