@@ -1835,30 +1835,35 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    }
    for(const mesh of cityCollisionLargeMeshes)collisionCandidateSet.add(mesh);
    for(const mesh of collisionCandidateSet)collisionCandidates.push(mesh);
-   // Use triangle-level wall probes for movement blocking.
-   // Cached AABBs are intentionally not used here: imported city GLBs can contain
-   // oversized/merged mesh bounds that extend into empty road space and cause
-   // invisible collision walls in the middle of streets.
-   // Exact triangle-level fallback for merged city geometry: three forward probes
-   // prevent false stops from oversized imported mesh bounding boxes.
-   if(!blocked){
+   // Sweep the full front edge of the car at several heights. Cast each
+   // segment in both directions so walls are detected regardless of GLB face winding.
+   // The short lateral spacing also catches poles, fences and narrow vertical props.
+   if(!blocked&&collisionCandidates.length){
     collisionMoveDirection.set(dx/travel,0,dz/travel);
-    const probeHeight=car.position.y+.92;
-    for(const lateral of collisionProbeOffsets){
-     collisionProbeOrigin.set(
-      car.position.x+Math.sin(heading)*.72+sideX*lateral,
-      probeHeight,
-      car.position.z+Math.cos(heading)*.72+sideZ*lateral
-     );
-     cityRaycaster.set(collisionProbeOrigin,collisionMoveDirection);
-     cityRaycaster.near=.03;
-     cityRaycaster.far=travel+1.05;
-     // Restrict triangle tests to nearby spatial-grid candidates instead of the entire city scene.
-     const wallHits=collisionCandidates.length?cityRaycaster.intersectObjects(collisionCandidates,false):[];
-     if(wallHits.some(hit=>hit.face&&hit.distance>.03&&Math.abs(hit.face.normal.y)<.58)){
-      blocked=true;
-      break;
+    const probeHeights=[.28,.72,1.18,1.65,2.05];
+    const probeLateralOffsets=[-.92,-.46,0,.46,.92];
+    const frontX=Math.sin(heading)*.86,frontZ=Math.cos(heading)*.86;
+    const rayLength=travel+.32;
+    for(const height of probeHeights){
+     for(const lateral of probeLateralOffsets){
+      const offsetX=frontX+sideX*lateral;
+      const offsetZ=frontZ+sideZ*lateral;
+      collisionProbeOrigin.set(car.position.x+offsetX,car.position.y+height,car.position.z+offsetZ);
+      cityRaycaster.near=.025;
+      cityRaycaster.far=rayLength;
+      cityRaycaster.set(collisionProbeOrigin,collisionMoveDirection);
+      let wallHits=cityRaycaster.intersectObjects(collisionCandidates,false);
+      if(!wallHits.some(hit=>hit.face&&Math.abs(hit.face.normal.y)<.62)){
+       const reverseOrigin=collisionProbeOrigin.clone().addScaledVector(collisionMoveDirection,rayLength);
+       cityRaycaster.set(reverseOrigin,collisionMoveDirection.clone().negate());
+       wallHits=cityRaycaster.intersectObjects(collisionCandidates,false);
+      }
+      if(wallHits.some(hit=>hit.face&&Math.abs(hit.face.normal.y)<.62)){
+       blocked=true;
+       break;
+      }
      }
+     if(blocked)break;
     }
    }
   }
@@ -1885,9 +1890,16 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      let surfaceY=-.16;
      if(cityMapReady&&cityMap){
       const surfaceHits=cityRaycaster.intersectObject(cityMap,true);
-      if(surfaceHits.length)surfaceY=surfaceHits[0].point.y;
+      // Suspension must follow upward-facing drive surfaces, not roofs or
+      // underside/back-facing triangles in the imported city mesh.
+      const validSurface=surfaceHits.find(hit=>{
+       if(!hit.face)return false;
+       const worldNormal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+       return worldNormal.y>.58&&hit.point.y>=-.32&&hit.point.y<=.52;
+      });
+      if(validSurface)surfaceY=validSurface.point.y;
      }
-     surfaceDelta=THREE.MathUtils.clamp(surfaceY-(-.16),-.12,.62);
+     surfaceDelta=THREE.MathUtils.clamp(surfaceY-(-.16),-.08,.48);
      pivot.userData.cachedSurfaceDelta=surfaceDelta;
     }
     wheelContacts.push({pivot,surfaceDelta,x:pivot.position.x,z:pivot.position.z});
