@@ -1201,38 +1201,40 @@ const peugeot206LoadSuccess=async gltf=>{
   // Build one centered, correctly oriented template from the uploaded Diska model.
    // The source GLB has a large scene offset, so bake its world transform and
    // recenter the geometry before fitting it to each of the four real wheel hubs.
-   let diskaTemplateParts=[],diskaTemplateSize=null;
+   let diskaTemplateParts=[],diskaTemplateSize=null,diskaTemplateNormalAxis='x';
    try{
     if(diskaGltfScene){
      diskaGltfScene.updateMatrixWorld(true);
-     const sourceRim=diskaGltfScene.getObjectByName('Circle.002');
-     if(sourceRim){
-      const sourceBox=new THREE.Box3();
-      sourceRim.traverse(sourcePart=>{
-       if(!sourcePart.isMesh||!sourcePart.geometry)return;
-       const geometry=sourcePart.geometry.clone();
-       geometry.applyMatrix4(sourcePart.matrixWorld);
-       geometry.computeBoundingBox();
-       if(geometry.boundingBox)sourceBox.union(geometry.boundingBox);
-       const materials=(Array.isArray(sourcePart.material)?sourcePart.material:[sourcePart.material]).map(material=>{
-        const m=material.clone();
-        if(m.color)m.color.set(0x111318);
-        if('metalness' in m)m.metalness=.94;
-        if('roughness' in m)m.roughness=.22;
-        if('envMapIntensity' in m)m.envMapIntensity=1.6;
-        m.side=THREE.DoubleSide;m.needsUpdate=true;return m;
-       });
-       diskaTemplateParts.push({geometry,materials});
+     // Prefer the named rim object; fall back to the complete uploaded model
+     // if Blender/exporter changed the object name.
+     const sourceRim=diskaGltfScene.getObjectByName('Circle.002')||diskaGltfScene;
+     const sourceBox=new THREE.Box3();
+     sourceRim.traverse(sourcePart=>{
+      if(!sourcePart.isMesh||!sourcePart.geometry)return;
+      const geometry=sourcePart.geometry.clone();
+      geometry.applyMatrix4(sourcePart.matrixWorld);
+      geometry.computeBoundingBox();
+      if(geometry.boundingBox)sourceBox.union(geometry.boundingBox);
+      const materials=(Array.isArray(sourcePart.material)?sourcePart.material:[sourcePart.material]).map(material=>{
+       const m=material.clone();
+       if(m.color)m.color.set(0x111318);
+       if('metalness' in m)m.metalness=.94;
+       if('roughness' in m)m.roughness=.22;
+       if('envMapIntensity' in m)m.envMapIntensity=1.6;
+       m.side=THREE.DoubleSide;m.needsUpdate=true;return m;
       });
-      if(!sourceBox.isEmpty()){
-       const sourceCenter=sourceBox.getCenter(new THREE.Vector3());
-       diskaTemplateSize=sourceBox.getSize(new THREE.Vector3());
-       for(const part of diskaTemplateParts)part.geometry.translate(-sourceCenter.x,-sourceCenter.y,-sourceCenter.z);
-      }
-      if(!diskaTemplateParts.length||!diskaTemplateSize||!Number.isFinite(diskaTemplateSize.x+diskaTemplateSize.y+diskaTemplateSize.z)||Math.max(diskaTemplateSize.y,diskaTemplateSize.z)<.01){
-       for(const part of diskaTemplateParts)part.geometry.dispose();
-       diskaTemplateParts=[];diskaTemplateSize=null;
-      }
+      diskaTemplateParts.push({geometry,materials});
+     });
+     if(!sourceBox.isEmpty()){
+      const sourceCenter=sourceBox.getCenter(new THREE.Vector3());
+      diskaTemplateSize=sourceBox.getSize(new THREE.Vector3());
+      const dims=[diskaTemplateSize.x,diskaTemplateSize.y,diskaTemplateSize.z];
+      diskaTemplateNormalAxis=['x','y','z'][dims.indexOf(Math.min(...dims))];
+      for(const part of diskaTemplateParts)part.geometry.translate(-sourceCenter.x,-sourceCenter.y,-sourceCenter.z);
+     }
+     if(!diskaTemplateParts.length||!diskaTemplateSize||!Number.isFinite(diskaTemplateSize.x+diskaTemplateSize.y+diskaTemplateSize.z)||Math.max(diskaTemplateSize.x,diskaTemplateSize.y,diskaTemplateSize.z)<.01){
+      for(const part of diskaTemplateParts)part.geometry.dispose();
+      diskaTemplateParts=[];diskaTemplateSize=null;
      }
     }
    }catch(rimTemplateError){
@@ -1245,15 +1247,11 @@ const peugeot206LoadSuccess=async gltf=>{
   peugeot206RearWheels.length=0;
   // Use two nested pivots per wheel: the outer pivot steers, while the
   // inner pivot rolls. This prevents steering from behaving like a spinning wheel.
-  const wheelNames=new Set([
-   'steelwheel_01a_14x5_FR',
-   'steelwheel_01a_14x5_FL',
-   'steelwheel_01a_14x5_RR',
-   'steelwheel_01a_14x5_RL'
-  ]);
   const wheelAssemblies=[];
+  // Match case-insensitively: GLB exporters can capitalise node names.
   model.traverse(obj=>{
-   if(wheelNames.has(String(obj.name||'')))wheelAssemblies.push(obj);
+   const nodeName=String(obj.name||'').trim();
+   if(/^steelwheel.*_(FR|FL|RR|RL)$/i.test(nodeName))wheelAssemblies.push(obj);
   });
   for(const wheelAssembly of wheelAssemblies){
    const wheelBox=safeObjectBounds(wheelAssembly);
@@ -1277,12 +1275,16 @@ const peugeot206LoadSuccess=async gltf=>{
     // The centered Diska face is oriented along X, matching the Peugeot axle.
     if(diskaTemplateParts.length&&diskaTemplateSize){
      try{
-      const targetDiameter=Math.max(wheelSize.y,wheelSize.z)*0.90;
-      const sourceDiameter=Math.max(diskaTemplateSize.y,diskaTemplateSize.z);
+      const targetDiameter=Math.max(wheelSize.y,wheelSize.z)*0.94;
+      const sourceDims=[diskaTemplateSize.x,diskaTemplateSize.y,diskaTemplateSize.z];
+      const normalIndex={x:0,y:1,z:2}[diskaTemplateNormalAxis];
+      const sourceDiameter=Math.max(...sourceDims.filter((value,index)=>index!==normalIndex));
       const fitScale=targetDiameter/sourceDiameter;
       if(Number.isFinite(fitScale)&&fitScale>0.001&&fitScale<10){
        const fittedRimGroup=new THREE.Group();
        fittedRimGroup.name='DISKA_BLACK_RIM_'+wheelAssembly.name.slice(-2);
+       const sourceNormal=new THREE.Vector3(diskaTemplateNormalAxis==='x'?1:0,diskaTemplateNormalAxis==='y'?1:0,diskaTemplateNormalAxis==='z'?1:0);
+       fittedRimGroup.quaternion.setFromUnitVectors(sourceNormal,new THREE.Vector3(1,0,0));
        for(const part of diskaTemplateParts){
         const fittedGeometry=part.geometry.clone();
         fittedGeometry.scale(fitScale,fitScale,fitScale);
