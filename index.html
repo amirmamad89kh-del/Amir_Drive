@@ -1735,6 +1735,7 @@ renderer.domElement.addEventListener('lostpointercapture',stopCameraDrag);
 function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
 let suspensionSampleFrame=0;
+let hudUpdateFrame=0;
 // Reuse collision-query containers and vectors to avoid per-frame garbage collection.
 const collisionCandidateSet=new Set();
 const collisionCandidates=[];
@@ -1843,7 +1844,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    car.updateMatrixWorld(true);
    // Full-city surface raycasts are expensive on mobile; refresh every six frames
    // and smoothly interpolate the cached contact values between samples.
-   const refreshSuspensionSamples=(++suspensionSampleFrame%6===0);
+   const refreshSuspensionSamples=(++suspensionSampleFrame%12===0);
    for(const pivot of suspensionPivots.slice(0,4)){
     let surfaceDelta=pivot.userData.cachedSurfaceDelta;
     if(refreshSuspensionSamples||surfaceDelta===undefined){
@@ -1911,11 +1912,11 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   }
   
   updatePeugeot206RearLights();
-  score+=speed*dt*.04;document.querySelector('#nitro').classList.toggle('active',nitroActive);speedEl.textContent=Math.round(speed).toLocaleString('fa-IR');scoreEl.textContent=Math.floor(score).toLocaleString('fa-IR');const lower=[0,60,90,120,190][Math.max(0,autoGear-1)];
+  score+=speed*dt*.04;const updateHud=(++hudUpdateFrame%6===0);if(updateHud){document.querySelector('#nitro').classList.toggle('active',nitroActive);speedEl.textContent=Math.round(speed).toLocaleString('fa-IR');scoreEl.textContent=Math.floor(score).toLocaleString('fa-IR');}const lower=[0,60,90,120,190][Math.max(0,autoGear-1)];
   let rpmTarget=gearMode==='D'?(shiftTimer>0?2450:900+Math.min(1,Math.max(0,(speed-lower)/(limitsSafe(autoGear)-lower)))*5200):(gearMode==='R'?Math.min(5200,900+speed*20):850);
   if(gas&&gearMode==='D'&&shiftTimer<=0)rpmTarget=Math.min(7800,rpmTarget+350);
   rpmNow+=(rpmTarget-rpmNow)*Math.min(1,dt*(shiftTimer>0?15:5));
-  const rpm=Math.max(850,Math.min(8000,rpmNow));document.querySelector('#rpm-value').textContent=Math.round(rpm).toLocaleString('fa-IR');gearGauge.textContent=gearMode==='D'?'D'+autoGear:gearMode;document.querySelector('#rpm-progress').style.strokeDashoffset=String(195*(1-rpm/8000));
+  const rpm=Math.max(850,Math.min(8000,rpmNow));if(updateHud){document.querySelector('#rpm-value').textContent=Math.round(rpm).toLocaleString('fa-IR');gearGauge.textContent=gearMode==='D'?'D'+autoGear:gearMode;document.querySelector('#rpm-progress').style.strokeDashoffset=String(195*(1-rpm/8000));}
  }
  if(cameraMode==='chase'){
   desiredCam.copy(car.localToWorld(new THREE.Vector3(0,5.4,-10)));
