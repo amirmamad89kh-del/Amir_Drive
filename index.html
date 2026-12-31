@@ -285,11 +285,11 @@ const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
-let renderScale=isMobileGPU?2.0:2.0;
+let renderScale=isMobileGPU?1.25:1.8;
 let qualityFrames=0,qualitySampleStart=performance.now();
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;root.appendChild(renderer.domElement);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x8998ad,0x30382f,.78));
-const sun=new THREE.DirectionalLight(0xffc58b,1.35);sun.position.set(-45,38,35);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1536:2048,isMobileGPU?1536:2048);sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=85;sun.shadow.camera.bottom=-85;sun.shadow.camera.near=1;sun.shadow.camera.far=240;sun.shadow.bias=-0.00022;sun.shadow.normalBias=.018;sun.shadow.radius=6;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffc58b,1.35);sun.position.set(-45,38,35);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1536:2048,isMobileGPU?1536:2048);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=1;sun.shadow.camera.far=240;sun.shadow.bias=-0.00022;sun.shadow.normalBias=.018;sun.shadow.radius=6;scene.add(sun);
 // Soft studio reflection environment for metallic car paint and clear headlamp lenses.
 const carStudioCanvas=document.createElement('canvas');carStudioCanvas.width=1024;carStudioCanvas.height=512;
 const carStudioCtx=carStudioCanvas.getContext('2d');
@@ -380,7 +380,7 @@ const cityCollisionMeshes=[];
 const cityRaycaster=new THREE.Raycaster();
 const garageGroup=new THREE.Group();scene.add(garageGroup);
 const garageFloorGeometry=new THREE.PlaneGeometry(90,90);
-const garageReflectionTarget=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,generateMipmaps:true});
+const garageReflectionTarget=new THREE.WebGLRenderTarget(isMobileGPU?512:1024,isMobileGPU?512:1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,generateMipmaps:true});
 garageReflectionTarget.texture.generateMipmaps=true;garageReflectionTarget.texture.minFilter=THREE.LinearMipmapLinearFilter;
 const garageFloorMaterial=new THREE.ShaderMaterial({
  uniforms:{tReflection:{value:garageReflectionTarget.texture},baseColor:{value:new THREE.Color(0x171d25)},reflectivity:{value:.24}},
@@ -388,7 +388,7 @@ const garageFloorMaterial=new THREE.ShaderMaterial({
  fragmentShader:`uniform sampler2D tReflection;uniform vec3 baseColor;uniform float reflectivity;varying vec2 vUv;void main(){vec2 uv=vec2(vUv.x,1.0-vUv.y);vec3 reflected=texture2D(tReflection,uv).rgb;float edge=pow(1.0-abs(vUv.y-.5)*2.0,1.35);float horizonFade=smoothstep(.02,.32,edge);float amount=reflectivity*(.18+.42*edge)*horizonFade;reflected=mix(reflected,baseColor,.22);gl_FragColor=vec4(mix(baseColor,reflected,amount),1.0);}`
 });
 const garageFloor=new THREE.Mesh(garageFloorGeometry,garageFloorMaterial);garageFloor.rotation.x=-Math.PI/2;garageFloor.position.y=-.105;garageFloor.receiveShadow=true;garageGroup.add(garageFloor);
-let garageReflectionBusy=false;
+let garageReflectionBusy=false,garageReflectionFrame=0;
 garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
  if(garageReflectionBusy||!garageGroup.visible)return;
  garageReflectionBusy=true;
@@ -1243,17 +1243,10 @@ const peugeot206LoadSuccess=async gltf=>{
    const wheelCenter=wheelBox.getCenter(new THREE.Vector3());
    const wheelSize=wheelBox.getSize(new THREE.Vector3());
    const wheelDiameter=Math.max(wheelSize.x,wheelSize.y,wheelSize.z);
-   const wheelMeshes=[];
-   wheelAssembly.traverse(obj=>{
-    if(!obj.isMesh)return;
-    const meshBox=safeObjectBounds(obj);
-    const meshSize=meshBox.getSize(new THREE.Vector3());
-    const meshCenter=meshBox.getCenter(new THREE.Vector3());
-    const largest=Math.max(meshSize.x,meshSize.y,meshSize.z);
-    const closeToHub=meshCenter.distanceTo(wheelCenter)<wheelDiameter*.72;
-    if(largest<=wheelDiameter*1.28&&closeToHub)wheelMeshes.push(obj);
-   });
-   if(!wheelMeshes.length){console.warn('No isolated wheel meshes; keeping original assembly static',wheelAssembly.name);return;}
+   // Move the complete original wheel assembly as one unit. The source GLB
+   // stores tire, both sidewalls, tread and factory disc as sibling children;
+   // filtering individual meshes by bounding-box heuristics can detach the
+   // rubber parts and make the tire disappear. Preserve every child instead.
    const steerPivot=new THREE.Group();
    steerPivot.name='PEUGEOT206_STEER_PIVOT_'+wheelAssembly.name.slice(-2);
    steerPivot.position.copy(model.worldToLocal(wheelCenter.clone()));
@@ -1261,10 +1254,9 @@ const peugeot206LoadSuccess=async gltf=>{
    const rollPivot=new THREE.Group();
    rollPivot.name='PEUGEOT206_ROLL_PIVOT_'+wheelAssembly.name.slice(-2);
    steerPivot.add(rollPivot);
-   // Keep the original wheel assembly intact. The imported rim model has
-   // incompatible local orientation/offset and must not be placed here.
-   // Reparent the original tire, sidewall and tread meshes to the wheel pivot.
-    for(const mesh of wheelMeshes)rollPivot.attach(mesh);
+   rollPivot.attach(wheelAssembly);
+   wheelAssembly.visible=true;
+   wheelAssembly.traverse(part=>{if(part.isMesh){part.visible=true;part.frustumCulled=false;part.castShadow=true;part.receiveShadow=true;}});
     // The centered Diska face is oriented along X, matching the Peugeot axle.
     if(diskaTemplateGeometry&&diskaTemplateSize){
      try{
@@ -1505,8 +1497,8 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   const dx=nextX-car.position.x,dz=nextZ-car.position.z,travel=Math.hypot(dx,dz);
   if(travel>.001&&cityCollisionMeshes.length){
    const sideX=Math.cos(heading),sideZ=-Math.sin(heading);
-   const lateralOffsets=[0,.48,-.48,.88,-.88];
-   const heights=[.38,.82,1.22];
+   const lateralOffsets=[0,.72,-.72];
+   const heights=[.45,1.08];
    const moveDirection=new THREE.Vector3(dx/travel,0,dz/travel);
    for(const lateral of lateralOffsets){
     for(const height of heights){
@@ -1515,6 +1507,8 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      const hits=cityRaycaster.intersectObjects(cityCollisionMeshes,false);
      if(hits.length&&hits[0].distance>.08){blocked=true;break;}
     }
+    if(blocked)break;
+   }
     if(blocked)break;
    }
   }
