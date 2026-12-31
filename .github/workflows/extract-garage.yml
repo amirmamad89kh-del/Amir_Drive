@@ -1,7 +1,10 @@
-name: Extract garage model
+name: Extract uploaded garage model
 on:
   push:
     branches: [main]
+    paths:
+      - 'My_game/car-garage-extracted-small.tar.xz'
+      - '.github/workflows/extract-garage.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,33 +16,29 @@ jobs:
         with:
           ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install RAR extractor
+      - name: Extract compressed garage archive
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unar
-      - name: Extract model files
-        run: |
+          set -euo pipefail
           mkdir -p /tmp/garage-source garage
-          unzip -q car-garage-gray-brighter.zip -d /tmp/garage-source
-          mkdir -p /tmp/garage-source/extracted
-          unar -f -o /tmp/garage-source/extracted /tmp/garage-source/source/sket.rar
-          find /tmp/garage-source/extracted -maxdepth 2 -type f -printf '%p %s bytes\\n'
-          test -s /tmp/garage-source/extracted/sket/car.gltf
-          test -s /tmp/garage-source/extracted/sket/car.bin
-          cp /tmp/garage-source/extracted/sket/car.gltf garage/
-          cp /tmp/garage-source/extracted/sket/car.bin garage/
-          cp /tmp/garage-source/extracted/sket/*.jpg garage/
-          cp /tmp/garage-source/extracted/sket/*.png garage/
-          echo "Extracted files:"
+          tar -xJf My_game/car-garage-extracted-small.tar.xz -C /tmp/garage-source
+          GLTF="$(find /tmp/garage-source -type f -name 'car.gltf' -print -quit)"
+          test -n "$GLTF"
+          SRC_DIR="$(dirname "$GLTF")"
+          test -s "$SRC_DIR/car.bin"
+          cp "$SRC_DIR/car.gltf" garage/
+          cp "$SRC_DIR/car.bin" garage/
+          find "$SRC_DIR" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) -exec cp -f {} garage/ \;
+          echo "Extracted garage assets:"
           ls -lh garage/
-      - name: Commit extracted model
+      - name: Commit extracted garage assets
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add garage/
           if git diff --cached --quiet; then
-            echo "No extracted model changes"
+            echo "No garage asset changes."
             exit 0
           fi
-          git commit -m "Add extracted garage 3D model"
+          git commit -m "Install uploaded garage model"
           git push origin main
