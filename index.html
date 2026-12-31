@@ -869,8 +869,10 @@ cityMap.traverse(obj=>{
  const clearlyWalkable=/(^|[_ .-])(road|street|asphalt|pavement|sidewalk|footpath|walkway|driveway|terrain|ground|grass|lane|marking|curb|paint|decal)(?=$|[_ .-])/i.test(name);
  if(clearlyWalkable&&!clearlyStructural)return;
  let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
- // Keep building shells and solid props, including very large building meshes.
- if(size.y<.16||size.x<.035||size.z<.035||size.x>1200||size.z>1200)return;
+ // Include every meaningful upright object: buildings, lamp posts, poles,
+ // signs, columns, fences and narrow props. Thin poles must not be filtered out.
+ // Flat walkable surfaces are still excluded above by their explicit names.
+ if(size.y<.35||size.x<.008||size.z<.008||size.x>1200||size.z>1200)return;
  cityCollisionMeshes.push(obj);
 });
 // Index ordinary meshes in the spatial grid. Very large meshes are retained in
@@ -1852,8 +1854,9 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      const bounds=mesh.userData.amirCollisionBounds;
      return !bounds||bounds.intersectsBox(sweptBounds);
     });
-    const probeHeights=[.42,1.12,1.82];
-    const probeLateralOffsets=[-.88,0,.88];
+    const probeHeights=[.38,.92,1.48,2.02];
+    // Cover the full vehicle width so narrow poles and street furniture are detected.
+    const probeLateralOffsets=[-1.08,-.54,0,.54,1.08];
     const frontX=Math.sin(heading)*.92,frontZ=Math.cos(heading)*.92;
     const rayLength=travel+.42;
     for(const height of probeHeights){
@@ -1877,13 +1880,24 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      }
      if(blocked)break;
     }
-    // Conservative fallback: a vertical obstacle whose bounds overlap the
-    // swept car footprint still blocks movement if its triangles are one-sided
-    // or unusually authored and the raycaster cannot see a face.
+    // Bounds fallback for thin or one-sided vertical props (for example
+    // lamp posts and sign poles). Test several positions along the travelled
+    // path instead of treating every broad swept-AABB candidate as a hit.
     if(!blocked){
      for(const mesh of nearbyCollisionCandidates){
       const bounds=mesh.userData.amirCollisionBounds;
-      if(bounds&&bounds.intersectsBox(sweptBounds)){blocked=true;break;}
+      if(!bounds)continue;
+      if(bounds.max.y<car.position.y+.12||bounds.min.y>car.position.y+2.18)continue;
+      let overlapsPath=false;
+      for(let step=0;step<=4;step++){
+       const t=step/4;
+       const px=car.position.x+dx*t,pz=car.position.z+dz*t;
+       if(px+1.08>=bounds.min.x&&px-1.08<=bounds.max.x&&
+          pz+2.10>=bounds.min.z&&pz-2.10<=bounds.max.z){
+        overlapsPath=true;break;
+       }
+      }
+      if(overlapsPath){blocked=true;break;}
      }
     }
    }
