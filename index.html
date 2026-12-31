@@ -18,7 +18,7 @@ button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filt
 .pedals{display:flex;align-items:flex-end;gap:12px}.controls>.pedals:first-child{gap:22px}
 .pedal{width:clamp(62px,11vh,96px);height:clamp(76px,13vh,112px);border-radius:9px 9px 15px 15px;gap:3px;font-size:12px;font-weight:bold;position:relative;overflow:hidden;background:linear-gradient(145deg,#aeb8c3 0%,#596574 28%,#d6dde5 48%,#56616d 72%,#9aa5b0 100%);border:2px solid #d5dde6;box-shadow:inset 0 2px 5px #fff9,inset 0 -5px 8px #101722,0 5px 10px #0009;color:#101820;text-shadow:0 1px 0 #fff8}
 .pedal:before{content:"";position:absolute;inset:8px 7px 28px;border-radius:5px;background:repeating-linear-gradient(to bottom,#26313d 0 4px,#9da8b4 4px 7px);border:1px solid #e4eaf0aa;box-shadow:inset 0 2px 5px #0008}
-.pedal svg,.pedal span{position:relative;z-index:1}
+.pedal svg{position:relative;z-index:1}
 .pedal svg{width:36%;height:36%;stroke:#101820;filter:drop-shadow(0 1px 0 #fff8)}
 #gas{height:clamp(88px,15vh,126px);background:linear-gradient(145deg,#c5ced7,#64717e 55%,#e0e5eb);border-color:#e1e8ef}
 #brake{height:clamp(68px,11.5vh,96px);background:linear-gradient(145deg,#c5ced7,#64717e 55%,#e0e5eb);border-color:#e1e8ef}
@@ -94,8 +94,8 @@ button:active{filter:brightness(1.35)}
  <div class="controls">
   <div class="pedals"><button class="steer-btn" id="left" aria-label="چپ">◀</button><button class="steer-btn" id="right" aria-label="راست">▶</button><button id="headlight-toggle" aria-label="چراغ خاموش" title="خاموش"><svg viewBox="0 0 64 64" width="34" height="34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18h12c12 0 19 7 19 14s-7 14-19 14H10z"/><path d="M48 19l7-5M49 29h9M48 39l7 5"/><path d="M44 20l6-3M45 29h9M44 38l6 3"/></svg></button></div>
   <div class="pedals">
-   <button class="pedal" id="brake" aria-label="ترمز"><svg viewBox="0 0 64 64" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 8v39M17 33l15 15 15-15"/><path d="M12 56h40"/></svg><span>ترمز</span></button>
-   <button class="pedal" id="gas" aria-label="گاز"><svg viewBox="0 0 64 64" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 56V17M17 31l15-15 15 15"/><path d="M12 8h40"/></svg><span>گاز</span></button>
+   <button class="pedal" id="brake" aria-label="ترمز"><svg viewBox="0 0 64 64" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 8v39M17 33l15 15 15-15"/><path d="M12 56h40"/></svg></button>
+   <button class="pedal" id="gas" aria-label="گاز"><svg viewBox="0 0 64 64" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 56V17M17 31l15-15 15 15"/><path d="M12 8h40"/></svg></button>
   </div>
  </div>
  <button id="drift">دریفت</button><button id="nitro" class="nitro-btn" aria-label="نیترو">N₂O</button>
@@ -682,8 +682,11 @@ const car=new THREE.Group();car.visible=true;scene.add(car);
 // Two controllable headlamp beams: off -> dipped beam -> main beam -> off.
 let headlightMode=0;
 const headlightUnits=[];
+const peugeot206RearLampMaterials=[];
+let peugeot206HighBrakeLamp=null;
+function updatePeugeot206RearLights(){const braking=!!brake;const running=headlightMode!==0;for(const material of peugeot206RearLampMaterials){if(material.emissive)material.emissive.set(0xff1424);material.emissiveIntensity=braking?2.8:running?.72:.10;material.opacity=braking?1:.90;material.needsUpdate=true;}if(peugeot206HighBrakeLamp){peugeot206HighBrakeLamp.material.emissiveIntensity=braking?3.2:running?.72:.08;peugeot206HighBrakeLamp.material.opacity=braking?1:running?.78:.48;}}
 for(const x of [-.48,.48]){const lamp=new THREE.SpotLight(0xe6f2ff,0,85,Math.PI*.105,.48,1.35);lamp.position.set(x,.72,1.72);lamp.target.position.set(x*1.15,.12,25);lamp.castShadow=false;car.add(lamp);car.add(lamp.target);headlightUnits.push(lamp)}
-function setHeadlightMode(mode){headlightMode=mode;const low=mode===1,high=mode===2;for(const lamp of headlightUnits){lamp.intensity=high?155:low?72:0;lamp.distance=high?155:low?88:0;lamp.angle=high?Math.PI*.19:Math.PI*.105;lamp.visible=mode!==0;}const button=document.getElementById('headlight-toggle');if(button){button.dataset.mode=String(mode);button.setAttribute('aria-label',mode===0?'چراغ خاموش':mode===1?'نور پایین':'نور بالا');button.title=mode===0?'خاموش':mode===1?'نور پایین':'نور بالا';}}
+function setHeadlightMode(mode){headlightMode=mode;const low=mode===1,high=mode===2;for(const lamp of headlightUnits){lamp.intensity=high?155:low?72:0;lamp.distance=high?155:low?88:0;lamp.angle=high?Math.PI*.19:Math.PI*.105;lamp.visible=mode!==0;}const button=document.getElementById('headlight-toggle');if(button){button.dataset.mode=String(mode);button.setAttribute('aria-label',mode===0?'چراغ خاموش':mode===1?'نور پایین':'نور بالا');button.title=mode===0?'خاموش':mode===1?'نور پایین':'نور بالا';}updatePeugeot206RearLights();}
 
 const exhaustFlames=[];for(const x of [-.48,.48]){const flame=new THREE.Mesh(new THREE.ConeGeometry(.16,.95,10),new THREE.MeshBasicMaterial({color:0xff6a22,transparent:true,opacity:.9,depthWrite:false}));flame.rotation.x=-Math.PI/2;flame.position.set(x,.43,-2.05);flame.visible=false;car.add(flame);exhaustFlames.push(flame)}
 let steeringVisual=0;
@@ -1217,6 +1220,7 @@ const peugeot206LoadSuccess=async gltf=>{
     material.color?.set(0xc51d2b);material.transparent=true;
     material.opacity=.90;material.roughness=.20;material.metalness=.04;
     if(material.emissive)material.emissive.set(0x35050a);material.emissiveIntensity=.18;
+    peugeot206RearLampMaterials.push(material);
    }
    else if(isWheel){const materialLabel=String(material.name||'').toLowerCase();const rim=/rim|hub|alloy|disk|spoke|wheel.?metal|ff828282|رینگ|پره/.test(materialLabel)||/rim|hub|alloy|disk|spoke|ff828282|رینگ|پره/.test(objectName);material.color?.set(rim?0xffffff:0x111111);material.roughness=rim?.32:.96;material.metalness=rim?.72:.01;}
    else if(isBodyPaint){
@@ -1230,6 +1234,13 @@ const peugeot206LoadSuccess=async gltf=>{
    material.needsUpdate=true;
   }
  });
+ // Add the characteristic high-mounted center brake lamp above the 206 rear hatch.
+ const highBrakeMaterial=new THREE.MeshStandardMaterial({color:0xff2638,emissive:0xff1020,emissiveIntensity:.08,transparent:true,opacity:.48,roughness:.22,metalness:.02,depthWrite:false});
+ peugeot206HighBrakeLamp=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.30,finalDims.x*.19),.035,.018),highBrakeMaterial);
+ peugeot206HighBrakeLamp.name='206_HIGH_MOUNTED_BRAKE_LAMP';
+ peugeot206HighBrakeLamp.position.set(0,minY+finalDims.y*.76,finalBounds.min.z+.075);
+ model.add(peugeot206HighBrakeLamp);
+ updatePeugeot206RearLights();
  // Keep fender shells as opaque, depth-tested exterior panels.
  // Hide exported helper/edge lines so they do not show through the cabin.
  let fenderGroupCount=0,fenderSurfaceCount=0;
@@ -1759,6 +1770,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   sun.shadow.camera.position.copy(sun.position);sun.shadow.camera.lookAt(car.position.x,0,car.position.z);
   sun.shadow.camera.updateProjectionMatrix();
   
+  updatePeugeot206RearLights();
   score+=speed*dt*.04;document.querySelector('#nitro').classList.toggle('active',nitroActive);speedEl.textContent=Math.round(speed).toLocaleString('fa-IR');scoreEl.textContent=Math.floor(score).toLocaleString('fa-IR');const lower=[0,60,90,120,190][Math.max(0,autoGear-1)];
   let rpmTarget=gearMode==='D'?(shiftTimer>0?2450:900+Math.min(1,Math.max(0,(speed-lower)/(limitsSafe(autoGear)-lower)))*5200):(gearMode==='R'?Math.min(5200,900+speed*20):850);
   if(gas&&gearMode==='D'&&shiftTimer<=0)rpmTarget=Math.min(7800,rpmTarget+350);
