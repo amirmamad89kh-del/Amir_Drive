@@ -24,7 +24,9 @@ jobs:
         run: |
           mkdir -p /tmp/garage-source garage
           unzip -q car-garage-gray-brighter.zip -d /tmp/garage-source
-          unar -quiet -output-directory /tmp/garage-source/extracted /tmp/garage-source/source/sket.rar
+          mkdir -p /tmp/garage-source/extracted
+          unar -f -o /tmp/garage-source/extracted /tmp/garage-source/source/sket.rar
+          find /tmp/garage-source/extracted -maxdepth 2 -type f -printf '%p %s bytes\\n'
           test -s /tmp/garage-source/extracted/car.gltf
           test -s /tmp/garage-source/extracted/car.bin
           cp /tmp/garage-source/extracted/car.gltf garage/
