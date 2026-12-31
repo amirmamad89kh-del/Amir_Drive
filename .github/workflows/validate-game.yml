@@ -1,0 +1,76 @@
+name: Validate AMIR DRIVE web game
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'three-bundle.js'
+      - '*.glb'
+      - 'garage/**'
+      - '.github/workflows/validate-game.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check bundled Three.js syntax
+        run: node --check three-bundle.js
+      - name: Extract and check inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.external = False
+                  self.parts = []
+                  self.all = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      self.active = True
+                      self.external = any(k.lower() == "src" for k, _ in attrs)
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.active and not self.external:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      if not self.external and "".join(self.parts).strip():
+                          self.all.append("".join(self.parts))
+                      self.active = False
+          parser = Scripts()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          if not parser.all:
+              raise SystemExit("No inline JavaScript blocks found")
+          for i, script in enumerate(parser.all, 1):
+              Path(f"/tmp/game-script-{i}.js").write_text(script, encoding="utf-8")
+          print(f"Extracted {len(parser.all)} inline JavaScript block(s)")
+          PY
+          for f in /tmp/game-script-*.js; do node --check "$f"; done
+      - name: Verify required game assets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          required = [
+              "three-bundle.js",
+              "3d-city-downtown-9-high.glb",
+              "drag-car.glb",
+              "gt-race-car.glb",
+              "1990s-tuner-coupe.glb",
+              "peugeot-206.glb",
+              "garage/car.gltf",
+              "garage/car.bin",
+          ]
+          missing = [p for p in required if not Path(p).is_file() or Path(p).stat().st_size == 0]
+          if missing:
+              raise SystemExit("Missing or empty assets: " + ", ".join(missing))
+          print("All required game assets exist and are non-empty.")
+          PY
