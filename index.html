@@ -46,14 +46,14 @@ button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filt
 .pause-action{display:block;width:100%;margin-top:11px;padding:14px 12px;border:1px solid #ffffff35;border-radius:12px;background:#1c3045;color:#fff;font: bold 16px Tahoma}
 .pause-action.primary{background:#bd294f;border-color:#ff7895}
 
-#startscreen{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:#05070b url('./app-icon.jpg') center center/cover no-repeat;text-align:center;padding:12px 12px max(7vh,34px)}
+#startscreen{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background-color:#05070b;background-image:url('./app-icon.jpg');background-position:center 48%;background-size:auto 88%;background-repeat:no-repeat;text-align:center;padding:12px 12px max(5vh,24px)}
 #startscreen:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#02050a44 0%,#02050a22 42%,#02050ad9 100%)}
 .startcard{position:relative;width:min(86vw,560px);padding:16px;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;backdrop-filter:none}
 .startcard h1,.loading-car,.loading-copy{display:none!important}
-.loading-track{height:13px;border-radius:20px;background:#071321e8;border:1px solid #9bdcffaa;overflow:hidden;margin:0 auto 10px;width:min(86%,500px);box-shadow:0 4px 24px #000b,0 0 18px #008cff55}
-.loading-track span{display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#006eff 0%,#00aaff 48%,#8beaff 100%);box-shadow:0 0 16px #00bfff;transition:width 1.15s cubic-bezier(.22,.75,.22,1)}
-#loading-percent{display:block;text-align:center;margin:0 auto 8px;color:#f4fbff;font-family:'Arial Rounded MT Bold','Trebuchet MS',system-ui,'Segoe UI',Tahoma,sans-serif;font-size:clamp(32px,6.5vw,46px);font-weight:900;line-height:1.08;letter-spacing:2px;font-variant-numeric:tabular-nums;text-shadow:0 0 10px #008cff,0 0 24px #006eff,0 3px 14px #000;direction:ltr}
-#loading-status{display:block;width:min(92%,520px);min-height:22px;margin:0 auto 8px;text-align:center;color:#e8f6ff;font:700 12px/1.8 Tahoma,Arial,sans-serif;text-shadow:0 2px 8px #000;overflow-wrap:anywhere}
+.loading-track{position:relative;height:16px;border-radius:20px;background:linear-gradient(180deg,#06101c,#102b43);border:1px solid #7edcffcc;overflow:hidden;margin:0 auto 9px;width:min(86%,500px);box-shadow:0 5px 22px #000c,0 0 14px #008cff66,inset 0 1px 4px #000}
+.loading-track span{position:relative;display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#0059df 0%,#008cff 38%,#21c5ff 78%,#b5f5ff 100%);box-shadow:0 0 12px #00aaff,0 0 22px #008cff;transition:width 1.15s cubic-bezier(.22,.75,.22,1);overflow:hidden}.loading-track span:after{content:'';position:absolute;top:0;bottom:0;left:-35%;width:28%;background:linear-gradient(90deg,transparent,#ffffffaa,transparent);transform:skewX(-22deg);animation:loadingShine 1.8s linear infinite}@keyframes loadingShine{to{left:120%}}
+#loading-percent{display:block;text-align:center;margin:0 auto 7px;color:#f4fbff;font-family:'Arial Rounded MT Bold','Trebuchet MS',system-ui,'Segoe UI',Tahoma,sans-serif;font-size:clamp(25px,5vw,36px);font-weight:900;line-height:1.08;letter-spacing:1.5px;font-variant-numeric:tabular-nums;text-shadow:0 0 9px #008cff,0 0 20px #006eff,0 3px 12px #000;direction:ltr}
+#loading-status{display:block;width:min(92%,520px);min-height:22px;margin:8px auto 0;text-align:center;color:#e8f6ff;font:700 12px/1.8 Tahoma,Arial,sans-serif;text-shadow:0 2px 8px #000;overflow-wrap:anywhere}
 
 #start{display:none}
 #mainmenu{display:none;position:fixed;inset:0;z-index:60;pointer-events:none;color:#fff}
@@ -97,7 +97,7 @@ button:active{filter:brightness(1.35)}
  </div>
  <button id="drift">دریفت</button><button id="nitro" class="nitro-btn" aria-label="نیترو">N₂O</button>
 </div>
-<div id="startscreen"><div class="startcard"><h1>AMIR <span>DRIVE 3D</span></h1><div class="loading-car" role="img" aria-label="نمای گرافیکی ماشین درگ بنفش آلبالویی"><div class="loading-art"><div class="roof"></div><div class="glass"></div><div class="body"></div><div class="wheel one"></div><div class="wheel two"></div><div class="lamp"></div></div></div><div class="loading-copy" id="loading-copy">در حال بارگذاری ماشین درگ بنفش…</div><div id="loading-status" role="status" aria-live="polite">در حال آماده‌سازی موتور بازی…</div><div id="loading-percent">۰٪</div><div class="loading-track"><span id="loading-fill"></span></div></div></div>
+<div id="startscreen"><div class="startcard"><h1>AMIR <span>DRIVE 3D</span></h1><div class="loading-car" role="img" aria-label="نمای گرافیکی ماشین درگ بنفش آلبالویی"><div class="loading-art"><div class="roof"></div><div class="glass"></div><div class="body"></div><div class="wheel one"></div><div class="wheel two"></div><div class="lamp"></div></div></div><div class="loading-copy" id="loading-copy">در حال بارگذاری ماشین درگ بنفش…</div><div id="loading-percent">0%</div><div class="loading-track"><span id="loading-fill"></span></div><div id="loading-status" role="status" aria-live="polite">در حال آماده‌سازی موتور بازی…</div></div></div>
 <div id="mainmenu"><div class="menu-shade"></div><div class="menu-brand">AMIR <span>DRIVE 3D</span></div><div class="menu-subtitle">CITY • DRIVE • CUSTOMIZE</div><div class="menu-actions"><button class="menu-action primary" id="enter-city">ورود به شهر <span>▶</span></button><button class="menu-action" id="upgrade-car">تقویت ماشین <span>UPGRADE</span></button><button class="menu-action" id="choose-car">انتخاب ماشین <span>GARAGE</span></button></div><div id="car-picker"><div class="picker-head"><span>انتخاب ماشین</span><button class="picker-close" id="close-picker">بستن</button></div><div class="car-list"><button class="car-choice active" id="peugeot206-car"><strong>پژو ۲۰۶</strong><small>ماشین اصلی</small></button><button class="car-choice" id="camaro-car"><strong>GT Race Car</strong><small>ماشین GT</small></button><button class="car-choice" id="drag-car"><strong>Drag بنفش</strong><small>ماشین درگ</small></button></div></div><div id="upgrade-panel"><div class="upgrade-card"><div class="upgrade-head"><h2>تقویت ماشین</h2><button class="upgrade-close" id="close-upgrades">بستن</button></div><div class="upgrade-row"><label for="up-speed">سرعت نهایی</label><output id="out-speed">۰ / ۵</output><input id="up-speed" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-body">تقویت بدنه</label><output id="out-body">۰ / ۵</output><input id="up-body" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-gear">گیربکس</label><output id="out-gear">۰ / ۵</output><input id="up-gear" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-accel">شتاب</label><output id="out-accel">۰ / ۵</output><input id="up-accel" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-tires">لاستیک</label><output id="out-tires">۰ / ۵</output><input id="up-tires" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-nitro">فعال‌سازی نیترو</label><output id="out-nitro">خاموش</output><input id="up-nitro" type="range" min="0" max="1" value="1" step="1"></div><div class="upgrade-hint">سطح تقویت‌ها را تنظیم کن. با فعال‌کردن نیترو، دکمهٔ آن در بازی ظاهر می‌شود.</div></div></div><div class="menu-footer">YOUR CITY. YOUR RIDE.</div></div><div id="rotate">برای تجربه بهتر، گوشی را افقی بچرخان.</div>
 
 <script type="module">
@@ -126,7 +126,7 @@ window.addEventListener('unhandledrejection',event=>{
 });
 setTimeout(()=>{
  const pct=document.querySelector('#loading-percent')?.textContent||'';
- if(pct!=='۱۰۰٪'&&!amirBoot.activated){
+ if(pct!=='100%'&&!amirBoot.activated){
   const screen=document.querySelector('#startscreen');
   if(screen)screen.classList.add('error');
   const copy=document.querySelector('#loading-copy');
@@ -140,7 +140,7 @@ setTimeout(()=>{
  }
 },120000);
 const runtime = window.__AMIR_THREE__;
-if (!runtime || !runtime.THREE || !runtime.GLTFLoader) { const message = 'خطا: موتور سه‌بعدی داخل APK بارگذاری نشد (three-bundle.js).'; const status = document.querySelector('#loading-status'); const percent = document.querySelector('#loading-percent'); if (status) status.textContent = message; if (percent) percent.textContent = 'خطای موتور'; throw new Error(message); }
+if (!runtime || !runtime.THREE || !runtime.GLTFLoader) { const message = 'خطا: موتور سه‌بعدی داخل APK بارگذاری نشد (three-bundle.js).'; const status = document.querySelector('#loading-status'); const percent = document.querySelector('#loading-percent'); if (status) status.textContent = message; if (percent) percent.textContent = 'ERROR'; throw new Error(message); }
 const THREE = runtime.THREE;
 const GLTFLoader = runtime.GLTFLoader;
  // Defensive world-bounds calculation for imported GLB meshes. Some mobile
@@ -252,7 +252,7 @@ GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){
 document.querySelector('#loading-copy').textContent='در حال آماده‌سازی موتور بازی…';
 setLoadingStatus('در حال راه‌اندازی موتور سه‌بعدی…');
 document.querySelector('#loading-fill').style.width='5%';
-document.querySelector('#loading-percent').textContent='۵٪';
+document.querySelector('#loading-percent').textContent='5%';
 const root=document.querySelector('#game'),scene=new THREE.Scene();
 scene.background=new THREE.Color(0x050914);scene.fog=new THREE.Fog(0x101a2b,95,1050);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
@@ -977,7 +977,7 @@ function configureCarGlassAndInterior(model,kind,dims){
 car.visible=true;
 const loadingFill=document.querySelector('#loading-fill'),loadingPercent=document.querySelector('#loading-percent');
 if(loadingFill)loadingFill.style.width='15%';
-if(loadingPercent)loadingPercent.textContent='۱۵٪';
+if(loadingPercent)loadingPercent.textContent='15%';
 document.querySelector('#loading-copy').textContent='در حال آماده‌سازی گاراژ، شهر و کنترل‌ها…';
 setLoadingStatus('مدل‌ها دریافت شده‌اند؛ در حال آماده‌سازی گاراژ و کنترل‌ها…');
 // Preserve the original procedural blue coupe as a separate selectable car.
@@ -1447,7 +1447,7 @@ const mainMenu=document.querySelector('#mainmenu');window.__amirActivateGame=()=
  if(!ready){
   const names={purple:'ماشین درگ بنفش',camaro:'GT Race Car',peugeot206:'Peugeot 206'};
   let notice=document.getElementById('car-load-notice');
-  if(!notice){notice=document.createElement('div');notice.id='car-load-notice';notice.style.cssText='position:fixed;top:52px;left:12px;z-index:9999;background:#8b1028;color:white;padding:10px;border-radius:8px;font:12px Tahoma';document.body.appendChild(notice)}
+  if(!notice && amirBoot.activated){notice=document.createElement('div');notice.id='car-load-notice';notice.style.cssText='position:fixed;top:52px;left:12px;z-index:9999;background:#8b1028;color:white;padding:10px;border-radius:8px;font:12px Tahoma';document.body.appendChild(notice)}
   notice.textContent='مدل '+(names[kind]||'ماشین')+' هنوز بارگذاری نشده؛ اتصال و فایل مدل را بررسی می‌کنم.';
  }else document.getElementById('car-load-notice')?.remove();
 }
@@ -1737,14 +1737,14 @@ if(failedAssets.length){
  const message='بارگذاری بعضی فایل‌ها ناموفق بود: '+names.join('، ')+'. ماشین‌های آماده در گاراژ قابل استفاده‌اند.';
  setLoadingStatus(message);
  document.querySelector('#loading-copy').textContent=message;
- document.querySelector('#loading-percent').textContent='بارگذاری ناقص';
+ document.querySelector('#loading-percent').textContent='Incomplete';
  document.querySelector('#startscreen').classList.add('error');
  console.error('AMIR asset loading failed or timed out',failedAssets,assetResults);
  const garageActivated=window.__amirActivateGame();
  if(garageActivated)document.querySelector('#loading-copy').textContent=message;
 }else{
  if(loadingFill)loadingFill.style.width='100%';
- if(loadingPercent)loadingPercent.textContent='۱۰۰٪';
+ if(loadingPercent)loadingPercent.textContent='100%';
  document.querySelector('#loading-copy').textContent='تمام ماشین‌ها و نقشه آماده‌اند';
  setLoadingStatus('بارگذاری کامل شد؛ در حال ورود به گاراژ…');
  const garageActivated=window.__amirActivateGame();
