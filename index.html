@@ -417,24 +417,19 @@ garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
 const garageWallMat=new THREE.MeshStandardMaterial({color:0x777b80,roughness:.88});function garageWall(w,h,d,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),garageWallMat);m.position.set(x,y,z);garageGroup.add(m)}garageWall(90,16,1,0,8,-17);garageWall(1,16,36,-22,8,0);garageWall(1,16,36,22,8,0);
 const garageCeiling=new THREE.Mesh(new THREE.PlaneGeometry(44,36),new THREE.MeshStandardMaterial({color:0x252a31,roughness:.9}));garageCeiling.rotation.x=Math.PI/2;garageCeiling.position.y=15;garageGroup.add(garageCeiling);
 const garageLightMat=new THREE.MeshBasicMaterial({color:0xd9edff});for(const x of [-12,-4,4,12]){const strip=new THREE.Mesh(new THREE.BoxGeometry(.32,.08,10),garageLightMat);strip.position.set(x,14.88,-1);garageGroup.add(strip);const light=new THREE.PointLight(0xc9e5ff,85,32,2);light.position.set(x,13.8,0);garageGroup.add(light)}for(const x of [-19,19]){const pillar=new THREE.Mesh(new THREE.BoxGeometry(.35,13,.35),new THREE.MeshStandardMaterial({color:0x555d66,metalness:.55,roughness:.38}));pillar.position.set(x,6.5,-8);garageGroup.add(pillar)}const garageLineMat=new THREE.MeshBasicMaterial({color:0xb12b5d});for(const x of [-5.5,5.5]){const line=new THREE.Mesh(new THREE.BoxGeometry(.09,.025,23),garageLineMat);line.position.set(x,-.095,-1);garageGroup.add(line)}
-// Replace the procedural garage with the supplied detailed single-bay garage model.
-// Bump the URL so browsers do not reuse a cached GLTF containing the blue display car.
-new GLTFLoader().load('./garage/car.gltf?garage-clean=3',gltf=>{
+// Load the garage model, then remove the complete blue Subaru vehicle node by its normalized exact name.
+new GLTFLoader().load('./garage/car.gltf?garage-clean=4',gltf=>{
  const uploadedGarage=gltf.scene;
- // The GLTF has two scene roots: the garage shell (Plane) and the blue Subaru display car.
- // Remove the vehicle root directly from the scene, without hiding or deleting the garage shell.
- const blueCarRoots=uploadedGarage.children.filter(node=>
-  /subaru\\s*rally\\s*car/i.test(String(node.name||''))
- );
- for(const blueCarRoot of blueCarRoots){
-  if(blueCarRoot.parent)blueCarRoot.parent.remove(blueCarRoot);
- }
- // Defensive fallback for exporters that wrap the vehicle root one level deeper.
+ const vehicleNodes=[];
  uploadedGarage.traverse(node=>{
-  if(node!==uploadedGarage && /subaru\\s*rally\\s*car/i.test(String(node.name||'')) && node.parent){
-   node.parent.remove(node);
-  }
+  const normalizedName=String(node.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(normalizedName==='suburarallycar')vehicleNodes.push(node);
  });
+ // Remove the complete vehicle root (including all 85 child meshes), not individual parts.
+ for(const vehicleNode of vehicleNodes){
+  if(vehicleNode.parent)vehicleNode.parent.remove(vehicleNode);
+ }
+ console.info('Garage cleanup:',{removedBlueVehicleRoots:vehicleNodes.length,remainingRootNames:uploadedGarage.children.map(node=>node.name)});
  uploadedGarage.name='AMIR_UPLOADED_GARAGE';
  uploadedGarage.scale.setScalar(1.65);
  uploadedGarage.position.set(0,0,0);
@@ -444,7 +439,7 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=3',gltf=>{
  catch(boundsError){console.warn('Uploaded garage bounds check skipped',boundsError);}
  for(const oldPart of garageGroup.children)oldPart.visible=false;
  garageGroup.add(uploadedGarage);
- console.info('AMIR DRIVE: supplied garage model activated');
+ console.info('AMIR DRIVE: cleaned supplied garage model activated');
 },undefined,error=>{console.error('Supplied garage model failed to load; keeping the original garage fallback.',error);setLoadingStatus('بارگذاری گاراژ جدید ناموفق بود؛ گاراژ قبلی حفظ شد.');});
 // Load the uploaded downtown environment as the active driving map.
 const cityMapUrl='./3d-city-downtown-9-high.glb';
