@@ -441,17 +441,38 @@ new GLTFLoader().load(cityMapUrl,gltf=>{
  cityMap.position.y=roadSurfaceY===null?-scaledBounds.min.y:-roadSurfaceY;
  cityMap.updateMatrixWorld(true);
  cityMap.updateMatrixWorld(true);
- // Remove only individually named, vehicle-sized traffic nodes. Never remove a parent group.
-const trafficPattern=/^(car|vehicle|traffic.?car|automobile|sedan|hatchback|taxi|bus|truck|van)([_ .-].*)?$/i;
+ // Remove complete named traffic-vehicle roots (cars, vans, buses and trucks).
+ // Match a vehicle token anywhere in the node name, but only remove a node whose
+ // world bounds are vehicle-sized. This avoids deleting road/building parent groups.
+const trafficToken=/(^|[_ .-])(car|vehicle|traffic|automobile|sedan|hatchback|taxi|bus|truck|lorry|van)(?=$|[_ .-])/i;
 const trafficNodes=[];
 cityMap.traverse(obj=>{
- if(obj===cityMap||!trafficPattern.test((obj.name||'').trim()))return;
- let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city traffic node',obj.name,error);return;}
- if(size.x>.35&&size.z>.35&&size.y>.35&&size.x<8&&size.z<12&&size.y<4.5)trafficNodes.push(obj);
+ if(obj===cityMap||!trafficToken.test((obj.name||'').trim()))return;
+ let box,size;
+ try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}
+ catch(error){console.warn('Skipping invalid named traffic node',obj.name,error);return;}
+ if(size.x>.35&&size.z>.35&&size.y>.35&&size.x<12&&size.z<16&&size.y<5.5)trafficNodes.push(obj);
 });
-for(const node of trafficNodes){if(node.parent)node.parent.remove(node);}
-console.info('Individually named city traffic nodes removed',trafficNodes.length);
-// Parent-group traffic deletion removed: preserve the complete city scene.
+// Keep only outermost matching nodes so an entire vehicle is removed once.
+const trafficRoots=trafficNodes.filter(node=>!trafficNodes.some(other=>other!==node&&other.getObjectById(node.parent?.id)));
+for(const node of trafficRoots){if(node.parent)node.parent.remove(node);}
+console.info('City traffic vehicle roots removed',trafficRoots.length);
+
+// Reduce decorative vegetation load by removing every second individually named
+// tree/plant root. Buildings, roads, street furniture and the playable car remain.
+const vegetationToken=/(^|[_ .-])(tree|trees|pine|palm|oak|birch|spruce|fir|bush|shrub|plant)(?=$|[_ .-])/i;
+const vegetationNodes=[];
+cityMap.traverse(obj=>{
+ if(obj===cityMap||!vegetationToken.test((obj.name||'').trim()))return;
+ let box,size;
+ try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}
+ catch(error){console.warn('Skipping invalid vegetation node',obj.name,error);return;}
+ if(size.x>.15&&size.z>.15&&size.y>.35&&size.x<30&&size.z<30&&size.y<35)vegetationNodes.push(obj);
+});
+const vegetationRoots=vegetationNodes.filter(node=>!vegetationNodes.some(other=>other!==node&&other.getObjectById(node.parent?.id)));
+const vegetationToRemove=vegetationRoots.filter((node,index)=>index%2===1);
+for(const node of vegetationToRemove){if(node.parent)node.parent.remove(node);}
+console.info('Decorative vegetation reduced', {found:vegetationRoots.length,removed:vegetationToRemove.length,remaining:vegetationRoots.length-vegetationToRemove.length});
 const cityProceduralNoise=noiseTexture(2048,true,'micro');
  cityMap.traverse(obj=>{
   if(obj.isMesh){
