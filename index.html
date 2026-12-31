@@ -289,8 +289,7 @@ const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
 // Render at a sharper native-like scale while avoiding excessive supersampling on phones.
-let renderScale=isMobileGPU?1.55:1.8;
-let qualityFrames=0,qualitySampleStart=performance.now(),adaptiveQualityLevel=0;
+let renderScale=isMobileGPU?1.5:1.8;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x273b62,0x090d18,.24));
 scene.add(new THREE.AmbientLight(0x263653,.19));
@@ -683,9 +682,7 @@ const car=new THREE.Group();car.visible=true;scene.add(car);
 let headlightMode=0;
 const headlightUnits=[];
 const peugeot206RearLampMaterials=[];
-const peugeot206RearLampWorldAnchors=[];
-let peugeot206HighBrakeLamp=null;
-function updatePeugeot206RearLights(){const braking=!!brake;const running=headlightMode!==0;for(const material of peugeot206RearLampMaterials){if(material.emissive)material.emissive.set(0xff1424);material.emissiveIntensity=braking?2.8:running?.72:.10;material.opacity=braking?1:.90;}if(peugeot206HighBrakeLamp){peugeot206HighBrakeLamp.material.emissiveIntensity=braking?3.2:running?.72:.08;peugeot206HighBrakeLamp.material.opacity=braking?1:running?.78:.48;}}
+function updatePeugeot206RearLights(){const braking=!!brake;const running=headlightMode!==0;for(const material of peugeot206RearLampMaterials){if(material.emissive)material.emissive.set(0xff1424);material.emissiveIntensity=braking?2.8:running?.72:.10;material.opacity=braking?1:.90;}}
 for(const x of [-.48,.48]){const lamp=new THREE.SpotLight(0xe6f2ff,0,85,Math.PI*.105,.48,1.35);lamp.position.set(x,.72,1.72);lamp.target.position.set(x*1.15,.12,25);lamp.castShadow=false;car.add(lamp);car.add(lamp.target);headlightUnits.push(lamp)}
 function setHeadlightMode(mode){headlightMode=mode;const low=mode===1,high=mode===2;for(const lamp of headlightUnits){lamp.intensity=high?155:low?72:0;lamp.distance=high?155:low?88:0;lamp.angle=high?Math.PI*.19:Math.PI*.105;lamp.visible=mode!==0;}const button=document.getElementById('headlight-toggle');if(button){button.dataset.mode=String(mode);button.setAttribute('aria-label',mode===0?'چراغ خاموش':mode===1?'نور پایین':'نور بالا');button.title=mode===0?'خاموش':mode===1?'نور پایین':'نور بالا';}updatePeugeot206RearLights();}
 
@@ -1222,10 +1219,6 @@ const peugeot206LoadSuccess=async gltf=>{
     material.opacity=.90;material.roughness=.20;material.metalness=.04;
     if(material.emissive)material.emissive.set(0x35050a);material.emissiveIntensity=.18;
     peugeot206RearLampMaterials.push(material);
-    if(!peugeot206RearLampWorldAnchors.some(anchor=>anchor.object===obj)){
-     const lampBounds=safeObjectBounds(obj);
-     peugeot206RearLampWorldAnchors.push({object:obj,center:lampBounds.getCenter(new THREE.Vector3())});
-    }
    }
    else if(isWheel){const materialLabel=String(material.name||'').toLowerCase();const rim=/rim|hub|alloy|disk|spoke|wheel.?metal|ff828282|رینگ|پره/.test(materialLabel)||/rim|hub|alloy|disk|spoke|ff828282|رینگ|پره/.test(objectName);material.color?.set(rim?0xffffff:0x111111);material.roughness=rim?.32:.96;material.metalness=rim?.72:.01;}
    else if(isBodyPaint){
@@ -1239,28 +1232,6 @@ const peugeot206LoadSuccess=async gltf=>{
    material.needsUpdate=true;
   }
  });
- // Anchor the center brake lamp from the actual rear-lamp meshes rather than
- // the global bounding-box edge, which also includes bumpers and wheels.
- model.updateMatrixWorld(true);
- const rearAnchors=peugeot206RearLampWorldAnchors
-  .map(entry=>entry.center.clone())
-  .filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)&&Number.isFinite(point.z));
- const rearLampCenter=rearAnchors.length
-  ?rearAnchors.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).multiplyScalar(1/rearAnchors.length)
-  :new THREE.Vector3(finalBounds.getCenter(new THREE.Vector3()).x,minY+finalDims.y*.55,finalBounds.min.z);
- const highBrakeMaterial=new THREE.MeshStandardMaterial({color:0xff2638,emissive:0xff1020,emissiveIntensity:.08,transparent:true,opacity:.48,roughness:.22,metalness:.02,depthWrite:false});
- const lampWidth=Math.max(.30,finalDims.x*.20);
- peugeot206HighBrakeLamp=new THREE.Mesh(new THREE.BoxGeometry(lampWidth,.028,.012),highBrakeMaterial);
- peugeot206HighBrakeLamp.name='206_HIGH_MOUNTED_BRAKE_LAMP';
- const highLampWorldAnchor=new THREE.Vector3(
-  rearLampCenter.x,
-  Math.min(finalBounds.max.y-.10,rearLampCenter.y+finalDims.y*.22),
-  rearLampCenter.z
- );
- peugeot206HighBrakeLamp.position.copy(model.worldToLocal(highLampWorldAnchor));
- // Keep the lamp's long axis horizontal in world space after GLB rotation.
- peugeot206HighBrakeLamp.quaternion.copy(model.getWorldQuaternion(new THREE.Quaternion()).invert());
- model.add(peugeot206HighBrakeLamp);
  updatePeugeot206RearLights();
  // Keep fender shells as opaque, depth-tested exterior panels.
  // Hide exported helper/edge lines so they do not show through the cabin.
@@ -1579,7 +1550,6 @@ function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
 let shadowRefreshFrame=0,suspensionSampleFrame=0;
 function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);if(++shadowRefreshFrame%(isMobileGPU?8:4)===0)sun.shadow.needsUpdate=true;
- if(isMobileGPU){qualityFrames++;if(qualityFrames>=90){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<24)nextScale=1.0;else if(fps<30)nextScale=1.15;else if(fps<38)nextScale=1.25;else if(fps>53)nextScale=1.5;else if(fps>47)nextScale=1.4;if(Math.abs(nextScale-renderScale)>.01){renderScale=nextScale;resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
  if(started){
   const driveEnabled=(gearMode==='D'||gearMode==='R');
   const requestedDirection=gearMode==='R'?-1:1;
