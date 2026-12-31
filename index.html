@@ -365,12 +365,32 @@ const cityCollisionGrid=new Map();
 const collisionCellSize=32;
 const collisionCellKey=(x,z)=>x+','+z;
 const cityRaycaster=new THREE.Raycaster();
-// Distance/behind-camera LOD: keep nearby city detail, skip costly distant city meshes.
+// Distance/behind-camera LOD: distant city architecture uses a lightweight material.
 const cityLodEntries=[];
-const cityLodCenter=new THREE.Vector3(),cityLodForward=new THREE.Vector3(),cityLodToMesh=new THREE.Vector3();
+const cityLodForward=new THREE.Vector3(),cityLodToMesh=new THREE.Vector3();
+const cityLodMaterialCache=new WeakMap();
+function makeCityLowDetailMaterial(material){
+ if(!material||typeof material!=='object')return material;
+ let cached=cityLodMaterialCache.get(material);
+ if(cached)return cached;
+ cached=new THREE.MeshLambertMaterial({
+  color:material.color?material.color.clone():new THREE.Color(0x888888),
+  emissive:material.emissive?material.emissive.clone():new THREE.Color(0x000000),
+  emissiveIntensity:material.emissiveIntensity??1,
+  transparent:!!material.transparent,opacity:material.opacity??1,
+  alphaTest:material.alphaTest??0,side:material.side??THREE.FrontSide,
+  vertexColors:!!material.vertexColors
+ });
+ cached.name=(material.name||'city')+'_distance_lod';
+ cityLodMaterialCache.set(material,cached);
+ return cached;
+}
 function registerCityLodMesh(mesh){
  if(!mesh?.isMesh||!mesh.geometry)return;
  if(cityLodEntries.some(entry=>entry.mesh===mesh))return;
+ const label=((mesh.name||'')+' '+(mesh.parent?.name||'')).toLowerCase();
+ // Preserve detailed road, pavement, terrain and ground materials at every distance.
+ if(/road|street|asphalt|pavement|sidewalk|driveway|terrain|ground|grass|lane|marking|curb|paint|decal/i.test(label))return;
  try{
   if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
   mesh.updateWorldMatrix(true,false);
@@ -379,7 +399,9 @@ function registerCityLodMesh(mesh){
   const worldScale=mesh.getWorldScale(new THREE.Vector3());
   const radius=sphere.radius*Math.max(Math.abs(worldScale.x),Math.abs(worldScale.y),Math.abs(worldScale.z));
   const center=sphere.center.clone().applyMatrix4(mesh.matrixWorld);
-  cityLodEntries.push({mesh,center,radius,originalVisible:mesh.visible});
+  const originalMaterial=mesh.material;
+  const lowDetailMaterial=Array.isArray(originalMaterial)?originalMaterial.map(makeCityLowDetailMaterial):makeCityLowDetailMaterial(originalMaterial);
+  cityLodEntries.push({mesh,center,radius,originalVisible:mesh.visible,originalMaterial,lowDetailMaterial,lowDetail:false});
  }catch(error){console.warn('City LOD registration skipped',mesh.name,error);}
 }
 function updateCityLOD(){
@@ -391,8 +413,13 @@ function updateCityLOD(){
   const distance=cityLodToMesh.length();
   const nearest=Math.max(0,distance-entry.radius);
   const behind=distance>0&&cityLodToMesh.dot(cityLodForward)<-distance*.18;
-  // Large merged meshes keep a radius allowance; nearby buildings retain full quality.
-  const visible=entry.originalVisible&&nearest<225&&!(behind&&nearest>48);
+  const useLowDetail=nearest>68||(behind&&nearest>28);
+  if(useLowDetail!==entry.lowDetail){
+   mesh.material=useLowDetail?entry.lowDetailMaterial:entry.originalMaterial;
+   entry.lowDetail=useLowDetail;
+  }
+  // Only cull very distant meshes; behind-camera buildings are simplified, not removed.
+  const visible=entry.originalVisible&&nearest<260;
   if(mesh.visible!==visible)mesh.visible=visible;
  }
 }
