@@ -418,14 +418,23 @@ const garageWallMat=new THREE.MeshStandardMaterial({color:0x777b80,roughness:.88
 const garageCeiling=new THREE.Mesh(new THREE.PlaneGeometry(44,36),new THREE.MeshStandardMaterial({color:0x252a31,roughness:.9}));garageCeiling.rotation.x=Math.PI/2;garageCeiling.position.y=15;garageGroup.add(garageCeiling);
 const garageLightMat=new THREE.MeshBasicMaterial({color:0xd9edff});for(const x of [-12,-4,4,12]){const strip=new THREE.Mesh(new THREE.BoxGeometry(.32,.08,10),garageLightMat);strip.position.set(x,14.88,-1);garageGroup.add(strip);const light=new THREE.PointLight(0xc9e5ff,85,32,2);light.position.set(x,13.8,0);garageGroup.add(light)}for(const x of [-19,19]){const pillar=new THREE.Mesh(new THREE.BoxGeometry(.35,13,.35),new THREE.MeshStandardMaterial({color:0x555d66,metalness:.55,roughness:.38}));pillar.position.set(x,6.5,-8);garageGroup.add(pillar)}const garageLineMat=new THREE.MeshBasicMaterial({color:0xb12b5d});for(const x of [-5.5,5.5]){const line=new THREE.Mesh(new THREE.BoxGeometry(.09,.025,23),garageLineMat);line.position.set(x,-.095,-1);garageGroup.add(line)}
 // Replace the procedural garage with the supplied detailed single-bay garage model.
-new GLTFLoader().load('./garage/car.gltf',gltf=>{
+// Bump the URL so browsers do not reuse a cached GLTF containing the blue display car.
+new GLTFLoader().load('./garage/car.gltf?garage-clean=3',gltf=>{
  const uploadedGarage=gltf.scene;
- // The GLTF scene has separate root nodes for the garage and the embedded blue Subaru.
- // Remove only the vehicle node; keep the garage root and all its geometry intact.
- const embeddedBlueCar=uploadedGarage.getObjectByName('Subaru Rally Car');
- if(embeddedBlueCar && embeddedBlueCar!==uploadedGarage && embeddedBlueCar.parent){
-  embeddedBlueCar.parent.remove(embeddedBlueCar);
+ // The GLTF has two scene roots: the garage shell (Plane) and the blue Subaru display car.
+ // Remove the vehicle root directly from the scene, without hiding or deleting the garage shell.
+ const blueCarRoots=uploadedGarage.children.filter(node=>
+  /subaru\\s*rally\\s*car/i.test(String(node.name||''))
+ );
+ for(const blueCarRoot of blueCarRoots){
+  if(blueCarRoot.parent)blueCarRoot.parent.remove(blueCarRoot);
  }
+ // Defensive fallback for exporters that wrap the vehicle root one level deeper.
+ uploadedGarage.traverse(node=>{
+  if(node!==uploadedGarage && /subaru\\s*rally\\s*car/i.test(String(node.name||'')) && node.parent){
+   node.parent.remove(node);
+  }
+ });
  uploadedGarage.name='AMIR_UPLOADED_GARAGE';
  uploadedGarage.scale.setScalar(1.65);
  uploadedGarage.position.set(0,0,0);
