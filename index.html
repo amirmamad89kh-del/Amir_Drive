@@ -20,7 +20,7 @@ button{color:white;border:1px solid #ffffff55;background:#101a29b8;backdrop-filt
 .pedal svg{width:42%;height:42%}
 #gas{background:#176d52c9;border-color:#76d6b3aa}#brake{background:#9e243ac9;border-color:#ff8b9aaa}
 #drift{position:absolute;top:68px;right:14px;left:auto;bottom:auto;transform:none;width:clamp(54px,9vh,76px);height:clamp(54px,9vh,76px);border-radius:50%;font-size:11px;background:#9b6a1fc9}
-#headlight-toggle{position:absolute;top:68px;left:14px;width:clamp(54px,9vh,76px);height:clamp(54px,9vh,76px);border-radius:50%;background:#101b2bd9;border:1px solid #d7e7ff88;color:#e9f3ff;z-index:8;pointer-events:auto}#headlight-toggle[data-mode="1"]{background:#244a70;border-color:#9bd5ff;box-shadow:0 0 16px #6dbaff66}#headlight-toggle[data-mode="2"]{background:#41618a;border-color:#d6efff;box-shadow:0 0 22px #a8d8ff99}
+#headlight-toggle{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:clamp(54px,9vh,76px);height:clamp(54px,9vh,76px);border-radius:50%;background:#101b2bd9;border:1px solid #d7e7ff88;color:#e9f3ff;z-index:8;pointer-events:auto}#headlight-toggle[data-mode="1"]{background:#244a70;border-color:#9bd5ff;box-shadow:0 0 16px #6dbaff66}#headlight-toggle[data-mode="2"]{background:#41618a;border-color:#d6efff;box-shadow:0 0 22px #a8d8ff99}
 #camera-settings{position:relative;display:inline-flex;align-items:center;gap:8px;margin-right:8px;z-index:18;border:1px solid #ffffff55;border-radius:10px;background:#182536;color:#fff;padding:7px 10px;font-size:11px;font-weight:800;pointer-events:auto;touch-action:manipulation}#camera-menu{display:none;position:absolute;top:calc(100% + 7px);right:0;min-width:118px;padding:6px;border:1px solid #ffffff44;border-radius:12px;background:#07101fee;z-index:30;pointer-events:auto}#camera-menu.open{display:flex;flex-direction:column;gap:5px}#camera-menu button{border-radius:8px;padding:9px;background:#182536;font-size:11px}
 #rpm-gauge{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(168px,25vw);height:82px;z-index:8;pointer-events:none;text-align:center;background:#07101d55;border:1px solid #ffffff20;border-radius:13px 13px 9px 9px;padding:1px 8px 4px;backdrop-filter:blur(4px)}
 #rpm-gauge svg{position:absolute;inset:0;width:100%;height:100%}
@@ -89,13 +89,13 @@ button:active{filter:brightness(1.35)}
  <button id="pause-settings" aria-label="تنظیمات بازی" title="تنظیمات">⚙</button>
  <div id="pause-menu" role="dialog" aria-modal="true" aria-label="منوی بازی"><div class="pause-card"><h2>منوی بازی</h2><button class="pause-action primary" id="pause-resume">ادامه بازی</button><button class="pause-action" id="pause-garage">گاراژ</button></div></div>
  <div class="controls">
-  <div class="pedals"><button class="steer-btn" id="left" aria-label="چپ">◀</button><button class="steer-btn" id="right" aria-label="راست">▶</button></div>
+  <div class="pedals"><button class="steer-btn" id="left" aria-label="چپ">◀</button><button class="steer-btn" id="right" aria-label="راست">▶</button><button id="headlight-toggle" aria-label="چراغ خاموش" title="خاموش"><svg viewBox="0 0 64 64" width="34" height="34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18h12c12 0 19 7 19 14s-7 14-19 14H10z"/><path d="M48 19l7-5M49 29h9M48 39l7 5"/><path d="M44 20l6-3M45 29h9M44 38l6 3"/></svg></button></div>
   <div class="pedals">
    <button class="pedal" id="brake" aria-label="ترمز"><svg viewBox="0 0 64 64" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 8v39M17 33l15 15 15-15"/><path d="M12 56h40"/></svg><span>ترمز</span></button>
    <button class="pedal" id="gas" aria-label="گاز"><svg viewBox="0 0 64 64" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 56V17M17 31l15-15 15 15"/><path d="M12 8h40"/></svg><span>گاز</span></button>
   </div>
  </div>
- <button id="drift">دریفت</button><button id="headlight-toggle" aria-label="چراغ خاموش" title="خاموش"><svg viewBox="0 0 64 64" width="34" height="34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18h12c12 0 19 7 19 14s-7 14-19 14H10z"/><path d="M48 19l7-5M49 29h9M48 39l7 5"/><path d="M44 20l6-3M45 29h9M44 38l6 3"/></svg></button><button id="nitro" class="nitro-btn" aria-label="نیترو">N₂O</button>
+ <button id="drift">دریفت</button><button id="nitro" class="nitro-btn" aria-label="نیترو">N₂O</button>
 </div>
 <div id="startscreen"><div class="startcard"><h1>AMIR <span>DRIVE 3D</span></h1><div class="loading-car" role="img" aria-label="نمای گرافیکی ماشین درگ بنفش آلبالویی"><div class="loading-art"><div class="roof"></div><div class="glass"></div><div class="body"></div><div class="wheel one"></div><div class="wheel two"></div><div class="lamp"></div></div></div><div class="loading-copy" id="loading-copy">در حال بارگذاری ماشین درگ بنفش…</div><div id="loading-status" role="status" aria-live="polite">در حال آماده‌سازی موتور بازی…</div><div class="loading-track"><span id="loading-fill"></span></div><div id="loading-percent">۰٪</div></div></div>
 <div id="mainmenu"><div class="menu-shade"></div><div class="menu-brand">AMIR <span>DRIVE 3D</span></div><div class="menu-subtitle">CITY • DRIVE • CUSTOMIZE</div><div class="menu-actions"><button class="menu-action primary" id="enter-city">ورود به شهر <span>▶</span></button><button class="menu-action" id="upgrade-car">تقویت ماشین <span>UPGRADE</span></button><button class="menu-action" id="choose-car">انتخاب ماشین <span>GARAGE</span></button></div><div id="car-picker"><div class="picker-head"><span>انتخاب ماشین</span><button class="picker-close" id="close-picker">بستن</button></div><div class="car-list"><button class="car-choice active" id="peugeot206-car"><strong>پژو ۲۰۶</strong><small>ماشین اصلی</small></button><button class="car-choice" id="camaro-car"><strong>GT Race Car</strong><small>ماشین GT</small></button><button class="car-choice" id="drag-car"><strong>Drag بنفش</strong><small>ماشین درگ</small></button></div></div><div id="upgrade-panel"><div class="upgrade-card"><div class="upgrade-head"><h2>تقویت ماشین</h2><button class="upgrade-close" id="close-upgrades">بستن</button></div><div class="upgrade-row"><label for="up-speed">سرعت نهایی</label><output id="out-speed">۰ / ۵</output><input id="up-speed" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-body">تقویت بدنه</label><output id="out-body">۰ / ۵</output><input id="up-body" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-gear">گیربکس</label><output id="out-gear">۰ / ۵</output><input id="up-gear" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-accel">شتاب</label><output id="out-accel">۰ / ۵</output><input id="up-accel" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-tires">لاستیک</label><output id="out-tires">۰ / ۵</output><input id="up-tires" type="range" min="0" max="5" value="0"></div><div class="upgrade-row"><label for="up-nitro">فعال‌سازی نیترو</label><output id="out-nitro">خاموش</output><input id="up-nitro" type="range" min="0" max="1" value="1" step="1"></div><div class="upgrade-hint">سطح تقویت‌ها را تنظیم کن. با فعال‌کردن نیترو، دکمهٔ آن در بازی ظاهر می‌شود.</div></div></div><div class="menu-footer">YOUR CITY. YOUR RIDE.</div></div><div id="rotate">برای تجربه بهتر، گوشی را افقی بچرخان.</div>
@@ -466,6 +466,24 @@ new GLTFLoader().load(cityMapUrl,gltf=>{
   }
  });
  cityMap.position.y=roadSurfaceY===null?-scaledBounds.min.y:-roadSurfaceY;
+  cityMap.updateMatrixWorld(true);
+  // Warm light pools from named street lamps, limited to keep mobile rendering practical.
+  const streetLightCandidates=[];
+  cityMap.traverse(obj=>{
+   if(!obj.isMesh)return;
+   const label=(String(obj.name||'')+' '+String(obj.parent?.name||'')).toLowerCase();
+   if(!/(street.?light|street.?lamp|lamp.?post|light.?pole|road.?lamp|چراغ.?خیابان|تیر.?چراغ)/i.test(label))return;
+   try{const b=safeObjectBounds(obj);if(b.getSize(new THREE.Vector3()).y<1.1)return;const c=b.getCenter(new THREE.Vector3());streetLightCandidates.push({x:c.x,y:b.max.y,z:c.z});}catch(_){}
+  });
+  const placedStreetLights=[];
+  for(const p of streetLightCandidates){
+   if(placedStreetLights.length>=(isMobileGPU?15:28))break;
+   if(placedStreetLights.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<17))continue;
+   const lamp=new THREE.PointLight(0xffd39a,isMobileGPU?5.2:7.5,34,1.65);
+   lamp.position.copy(cityMap.worldToLocal(new THREE.Vector3(p.x,p.y-.35,p.z)));
+   lamp.castShadow=false;cityMap.add(lamp);placedStreetLights.push(p);
+  }
+  console.info('Night street lighting fixtures activated:',placedStreetLights.length);
  cityMap.updateMatrixWorld(true);
  cityMap.updateMatrixWorld(true);
  // Remove complete named traffic-vehicle roots (cars, vans, buses and trucks).
