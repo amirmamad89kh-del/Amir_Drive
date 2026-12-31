@@ -1,3 +1,2 @@
-Rebuild APK after removing all red error banners
-
-rebuild loading screen with bundled icon and blue progress ui
+Build APK with bundled loading screen icon.
+1798750222274
