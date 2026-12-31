@@ -512,9 +512,9 @@ console.info('Decorative vegetation reduced', {found:vegetationRoots.length,remo
   cityRaycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));cityRaycaster.near=0;cityRaycaster.far=30;
   const hit=cityRaycaster.intersectObject(entry.mesh,false)[0];
   if(!hit||hit.face?.normal?.y<.72)continue;
-  const crossWidth=THREE.MathUtils.clamp(entry.axis==='x'?b.size().z*.76:b.size().x*.76,2.8,5.2);
+  const crossWidth=THREE.MathUtils.clamp(entry.axis==='x'?b.getSize(new THREE.Vector3()).z*.76:b.getSize(new THREE.Vector3()).x*.76,2.8,5.2);
   const acrossLength=THREE.MathUtils.clamp(2.5+bumpRandom()*1.1,2.5,3.6);
-  const bump=new THREE.Mesh(new THREE.BoxGeometry(entry.axis==='x'?crossWidth:.62,.12,entry.axis==='x'?.62:crossWidth),speedBumpMaterial);
+  const bump=new THREE.Mesh(new THREE.BoxGeometry(entry.axis==='x'?.62:crossWidth,.12,entry.axis==='x'?crossWidth:.62),speedBumpMaterial);
   bump.name='AMIR_RANDOM_YELLOW_BLACK_SPEED_BUMP';
   bump.position.set(hit.point.x,hit.point.y+.06,hit.point.z);
   bump.rotation.y=entry.axis==='x'?0:Math.PI/2;
