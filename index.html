@@ -1735,6 +1735,12 @@ renderer.domElement.addEventListener('lostpointercapture',stopCameraDrag);
 function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
 let suspensionSampleFrame=0;
+// Reuse collision-query containers and vectors to avoid per-frame garbage collection.
+const collisionCandidateSet=new Set();
+const collisionCandidates=[];
+const collisionMoveDirection=new THREE.Vector3();
+const collisionProbeOrigin=new THREE.Vector3();
+const collisionProbeOffsets=[-.68,0,.68];
 function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);
  if(started){
   const driveEnabled=(gearMode==='D'||gearMode==='R');
@@ -1789,15 +1795,16 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   const dx=nextX-car.position.x,dz=nextZ-car.position.z,travel=Math.hypot(dx,dz);
   if(travel>.001&&cityMapReady&&cityMap){
    const sideX=Math.cos(heading),sideZ=-Math.sin(heading);
-   const collisionCandidatesSet=new Set();
+   collisionCandidateSet.clear();
+   collisionCandidates.length=0;
    const minCellX=Math.floor((Math.min(car.position.x,nextX)-2.5)/collisionCellSize),maxCellX=Math.floor((Math.max(car.position.x,nextX)+2.5)/collisionCellSize);
    const minCellZ=Math.floor((Math.min(car.position.z,nextZ)-2.5)/collisionCellSize),maxCellZ=Math.floor((Math.max(car.position.z,nextZ)+2.5)/collisionCellSize);
    for(let gx=minCellX;gx<=maxCellX;gx++)for(let gz=minCellZ;gz<=maxCellZ;gz++){
     const bucket=cityCollisionGrid.get(collisionCellKey(gx,gz));
-    if(bucket)for(const mesh of bucket)collisionCandidatesSet.add(mesh);
+    if(bucket)for(const mesh of bucket)collisionCandidateSet.add(mesh);
    }
-   for(const mesh of cityCollisionLargeMeshes)collisionCandidatesSet.add(mesh);
-   const collisionCandidates=[...collisionCandidatesSet];
+   for(const mesh of cityCollisionLargeMeshes)collisionCandidateSet.add(mesh);
+   for(const mesh of collisionCandidateSet)collisionCandidates.push(mesh);
    // Use triangle-level wall probes for movement blocking.
    // Cached AABBs are intentionally not used here: imported city GLBs can contain
    // oversized/merged mesh bounds that extend into empty road space and cause
@@ -1805,16 +1812,15 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    // Exact triangle-level fallback for merged city geometry: three forward probes
    // prevent false stops from oversized imported mesh bounding boxes.
    if(!blocked){
-    const moveDirection=new THREE.Vector3(dx/travel,0,dz/travel);
-    const probeOffsets=[-.68,0,.68];
+    collisionMoveDirection.set(dx/travel,0,dz/travel);
     const probeHeight=car.position.y+.92;
-    for(const lateral of probeOffsets){
-     const origin=new THREE.Vector3(
+    for(const lateral of collisionProbeOffsets){
+     collisionProbeOrigin.set(
       car.position.x+Math.sin(heading)*.72+sideX*lateral,
       probeHeight,
       car.position.z+Math.cos(heading)*.72+sideZ*lateral
      );
-     cityRaycaster.set(origin,moveDirection);
+     cityRaycaster.set(collisionProbeOrigin,collisionMoveDirection);
      cityRaycaster.near=.03;
      cityRaycaster.far=travel+1.05;
      // Restrict triangle tests to nearby spatial-grid candidates instead of the entire city scene.
@@ -1835,7 +1841,9 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   if(suspensionPivots.length>=4){
    const wheelContacts=[];
    car.updateMatrixWorld(true);
-   const refreshSuspensionSamples=(++suspensionSampleFrame%2===0);
+   // Full-city surface raycasts are expensive on mobile; refresh every six frames
+   // and smoothly interpolate the cached contact values between samples.
+   const refreshSuspensionSamples=(++suspensionSampleFrame%6===0);
    for(const pivot of suspensionPivots.slice(0,4)){
     let surfaceDelta=pivot.userData.cachedSurfaceDelta;
     if(refreshSuspensionSamples||surfaceDelta===undefined){
