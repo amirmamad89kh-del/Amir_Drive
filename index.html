@@ -281,11 +281,11 @@ const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
-let renderScale=isMobileGPU?1.3:2.0;
+let renderScale=isMobileGPU?1.5:2.0;
 let qualityFrames=0,qualitySampleStart=performance.now();
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xd8efff,0x4c5541,1.65));
-const sun=new THREE.DirectionalLight(0xffe1b4,2.35);sun.position.set(-45,85,35);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1024:2048,isMobileGPU?1024:2048);sun.shadow.camera.left=-115;sun.shadow.camera.right=115;sun.shadow.camera.top=115;sun.shadow.camera.bottom=-115;sun.shadow.camera.near=1;sun.shadow.camera.far=320;sun.shadow.bias=-0.00018;sun.shadow.normalBias=.025;sun.shadow.radius=5;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe1b4,2.35);sun.position.set(-45,85,35);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1536:2048,isMobileGPU?1536:2048);sun.shadow.camera.left=-115;sun.shadow.camera.right=115;sun.shadow.camera.top=115;sun.shadow.camera.bottom=-115;sun.shadow.camera.near=1;sun.shadow.camera.far=320;sun.shadow.bias=-0.00018;sun.shadow.normalBias=.025;sun.shadow.radius=5;scene.add(sun);
 // Soft studio reflection environment for metallic car paint and clear headlamp lenses.
 const carStudioCanvas=document.createElement('canvas');carStudioCanvas.width=1024;carStudioCanvas.height=512;
 const carStudioCtx=carStudioCanvas.getContext('2d');
@@ -373,7 +373,9 @@ const city=new THREE.Group();scene.add(city);city.visible=false;
 // Static city collision bounds used by every selectable vehicle.
 const cityColliders=[];
 const cityCollisionMeshes=[];
+const cityRoadMeshes=[];
 const cityRaycaster=new THREE.Raycaster();
+const roadSurfaceRaycaster=new THREE.Raycaster();
 const garageGroup=new THREE.Group();scene.add(garageGroup);
 const garageFloorGeometry=new THREE.PlaneGeometry(90,90);
 const garageReflectionTarget=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,generateMipmaps:true});
@@ -506,18 +508,24 @@ const cityProceduralNoise=noiseTexture(2048,true,'micro');
    }
   }
  });
- // Use actual city mesh triangles for precise building collision.
+ // Build road-only support surfaces and solid building collision meshes.
 cityCollisionMeshes.length=0;
+cityRoadMeshes.length=0;
 cityMap.updateMatrixWorld(true);
 cityMap.traverse(obj=>{
  if(!obj.isMesh||!obj.geometry)return;
  const name=(obj.name||'').toLowerCase();
+ // These meshes define the legal drivable surface. Sidewalks and grass are
+ // intentionally excluded so the car cannot climb onto them.
+ if(/(^|[^a-z])(road|street|asphalt|lane|driveway|roadway)([^a-z]|$)/i.test(name)){
+  try{const roadBox=safeObjectBounds(obj),roadSize=roadBox.getSize(new THREE.Vector3());if(roadSize.x>.5&&roadSize.z>.5)cityRoadMeshes.push(obj);}catch(error){console.warn('Skipping invalid road surface',obj.name,error);}
+ }
  if(/road|street|asphalt|pavement|sidewalk|driveway|terrain|ground|grass|lane|marking|line|curb|tree|leaf|lamp|light|sign|pole/i.test(name))return;
  let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
  if(size.y<1.0||size.x<.25||size.z<.25||size.x>45||size.z>45)return;
  cityCollisionMeshes.push(obj);
 });
-console.info('Precise city collision meshes ready',cityCollisionMeshes.length);
+console.info('City collision meshes ready',{buildings:cityCollisionMeshes.length,roadSurfaces:cityRoadMeshes.length});
 city.add(cityMap);
  cityMapReady=true;
  console.info('Downtown map loaded',{dimensions:dims.toArray(),scale:mapScale});
@@ -1328,7 +1336,7 @@ renderer.domElement.addEventListener('lostpointercapture',stopCameraDrag);
 function limitsSafe(g){return [60,90,120,190,250][Math.max(0,Math.min(4,g-1))]}
 let animationFrameId=0;
 function animate(){animationFrameId=requestAnimationFrame(animate);if(document.hidden)return;const frameDelta=clock.getDelta();const dt=Math.min(frameDelta,.04);
- if(isMobileGPU){qualityFrames++;if(qualityFrames>=120){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<27)nextScale=Math.max(.95,renderScale-.1);else if(fps>48)nextScale=Math.min(1.5,renderScale+.05);if(nextScale!==renderScale){renderScale=Number(nextScale.toFixed(2));resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
+ if(isMobileGPU){qualityFrames++;if(qualityFrames>=120){const now=performance.now(),fps=qualityFrames*1000/Math.max(1,now-qualitySampleStart);let nextScale=renderScale;if(fps<27)nextScale=Math.max(1.0,renderScale-.1);else if(fps>48)nextScale=Math.min(1.65,renderScale+.05);if(nextScale!==renderScale){renderScale=Number(nextScale.toFixed(2));resizeGame();}qualityFrames=0;qualitySampleStart=now;}}
  if(started){
   const driveEnabled=(gearMode==='D'||gearMode==='R');
   if(brake)speed=Math.max(0,speed-115*dt);
@@ -1369,11 +1377,27 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   // Check the vehicle footprint against building triangles using three forward rays.
   let blocked=false;
   const dx=nextX-car.position.x,dz=nextZ-car.position.z,travel=Math.hypot(dx,dz);
-  if(travel>.001&&cityCollisionMeshes.length){
+  if(travel>.001){
    const sideX=Math.cos(heading),sideZ=-Math.sin(heading);
-   const origins=[new THREE.Vector3(car.position.x,car.position.y+.72,car.position.z),new THREE.Vector3(car.position.x+sideX*.72,car.position.y+.72,car.position.z+sideZ*.72),new THREE.Vector3(car.position.x-sideX*.72,car.position.y+.72,car.position.z-sideZ*.72)];
-   const direction=new THREE.Vector3(dx/travel,0,dz/travel);
-   for(const origin of origins){cityRaycaster.set(origin,direction);cityRaycaster.far=travel+.9;const hits=cityRaycaster.intersectObjects(cityCollisionMeshes,false);if(hits.length&&hits[0].distance>.08){blocked=true;break;}}
+   // Five downward probes cover the car's footprint. Every probe must land
+   // on a named road surface; sidewalks, curbs and grass are therefore blocked.
+   if(cityRoadMeshes.length){
+    const halfLength=selectedCar==='peugeot206'?1.65:1.75,halfWidth=.72;
+    const probes=[[0,0],[halfLength,halfWidth],[halfLength,-halfWidth],[-halfLength,halfWidth],[-halfLength,-halfWidth]];
+    for(const [forward,side] of probes){
+     const px=nextX+Math.sin(heading)*forward+sideX*side;
+     const pz=nextZ+Math.cos(heading)*forward+sideZ*side;
+     roadSurfaceRaycaster.set(new THREE.Vector3(px,car.position.y+8,pz),new THREE.Vector3(0,-1,0));
+     roadSurfaceRaycaster.far=18;
+     if(!roadSurfaceRaycaster.intersectObjects(cityRoadMeshes,false).length){blocked=true;break;}
+    }
+   }
+   // Retain solid-mesh collision for buildings and other large obstacles.
+   if(!blocked&&cityCollisionMeshes.length){
+    const origins=[new THREE.Vector3(car.position.x,car.position.y+.72,car.position.z),new THREE.Vector3(car.position.x+sideX*.72,car.position.y+.72,car.position.z+sideZ*.72),new THREE.Vector3(car.position.x-sideX*.72,car.position.y+.72,car.position.z-sideZ*.72)];
+    const direction=new THREE.Vector3(dx/travel,0,dz/travel);
+    for(const origin of origins){cityRaycaster.set(origin,direction);cityRaycaster.far=travel+.9;const hits=cityRaycaster.intersectObjects(cityCollisionMeshes,false);if(hits.length&&hits[0].distance>.08){blocked=true;break;}}
+   }
   }
   if(!blocked){car.position.x=nextX;car.position.z=nextZ;}else speed=Math.min(speed,2);
   car.rotation.y=heading;car.rotation.z=0; // Steering must turn the front wheels, never roll/tilt the whole car.
