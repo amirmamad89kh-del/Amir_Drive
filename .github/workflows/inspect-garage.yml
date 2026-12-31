@@ -1,0 +1,22 @@
+name: Inspect garage archive
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-garage.yml'
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect archive
+        run: |
+          echo "ZIP files:"
+          find . -maxdepth 2 -iname '*.zip' -printf '%p %s bytes\n'
+          echo "Archive listing:"
+          unzip -l car-garage-gray-brighter.zip | head -100
+          echo "GLTF references:"
+          mkdir -p /tmp/garage
+          unzip -q car-garage-gray-brighter.zip -d /tmp/garage
+          find /tmp/garage -type f -printf '%P %s bytes\n' | head -100
