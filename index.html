@@ -683,6 +683,7 @@ const car=new THREE.Group();car.visible=true;scene.add(car);
 let headlightMode=0;
 const headlightUnits=[];
 const peugeot206RearLampMaterials=[];
+const peugeot206RearLampWorldAnchors=[];
 let peugeot206HighBrakeLamp=null;
 function updatePeugeot206RearLights(){const braking=!!brake;const running=headlightMode!==0;for(const material of peugeot206RearLampMaterials){if(material.emissive)material.emissive.set(0xff1424);material.emissiveIntensity=braking?2.8:running?.72:.10;material.opacity=braking?1:.90;}if(peugeot206HighBrakeLamp){peugeot206HighBrakeLamp.material.emissiveIntensity=braking?3.2:running?.72:.08;peugeot206HighBrakeLamp.material.opacity=braking?1:running?.78:.48;}}
 for(const x of [-.48,.48]){const lamp=new THREE.SpotLight(0xe6f2ff,0,85,Math.PI*.105,.48,1.35);lamp.position.set(x,.72,1.72);lamp.target.position.set(x*1.15,.12,25);lamp.castShadow=false;car.add(lamp);car.add(lamp.target);headlightUnits.push(lamp)}
@@ -1221,6 +1222,10 @@ const peugeot206LoadSuccess=async gltf=>{
     material.opacity=.90;material.roughness=.20;material.metalness=.04;
     if(material.emissive)material.emissive.set(0x35050a);material.emissiveIntensity=.18;
     peugeot206RearLampMaterials.push(material);
+    if(!peugeot206RearLampWorldAnchors.some(anchor=>anchor.object===obj)){
+     const lampBounds=safeObjectBounds(obj);
+     peugeot206RearLampWorldAnchors.push({object:obj,center:lampBounds.getCenter(new THREE.Vector3())});
+    }
    }
    else if(isWheel){const materialLabel=String(material.name||'').toLowerCase();const rim=/rim|hub|alloy|disk|spoke|wheel.?metal|ff828282|رینگ|پره/.test(materialLabel)||/rim|hub|alloy|disk|spoke|ff828282|رینگ|پره/.test(objectName);material.color?.set(rim?0xffffff:0x111111);material.roughness=rim?.32:.96;material.metalness=rim?.72:.01;}
    else if(isBodyPaint){
@@ -1234,19 +1239,27 @@ const peugeot206LoadSuccess=async gltf=>{
    material.needsUpdate=true;
   }
  });
- // Third brake lamp: keep its center on the rear hatch and orient its long axis
- // across the vehicle width, accounting for the GLB's 90-degree normalization.
- const highBrakeMaterial=new THREE.MeshStandardMaterial({color:0xff2638,emissive:0xff1020,emissiveIntensity:.08,transparent:true,opacity:.48,roughness:.22,metalness:.02,depthWrite:false});
- const modelIsQuarterTurned=Math.abs(Math.sin(model.rotation.y))>.5;
- const lampWidth=Math.max(.30,finalDims.x*.19);
- const lampGeometry=modelIsQuarterTurned
-  ?new THREE.BoxGeometry(.018,.035,lampWidth)
-  :new THREE.BoxGeometry(lampWidth,.035,.018);
- peugeot206HighBrakeLamp=new THREE.Mesh(lampGeometry,highBrakeMaterial);
- peugeot206HighBrakeLamp.name='206_HIGH_MOUNTED_BRAKE_LAMP';
+ // Anchor the center brake lamp from the actual rear-lamp meshes rather than
+ // the global bounding-box edge, which also includes bumpers and wheels.
  model.updateMatrixWorld(true);
- const highLampWorldAnchor=new THREE.Vector3(finalBounds.getCenter(new THREE.Vector3()).x,minY+finalDims.y*.76,finalBounds.min.z+.010);
+ const rearAnchors=peugeot206RearLampWorldAnchors
+  .map(entry=>entry.object.getWorldPosition(new THREE.Vector3()))
+  .filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)&&Number.isFinite(point.z));
+ const rearLampCenter=rearAnchors.length
+  ?rearAnchors.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).multiplyScalar(1/rearAnchors.length)
+  :new THREE.Vector3(finalBounds.getCenter(new THREE.Vector3()).x,minY+finalDims.y*.55,finalBounds.min.z);
+ const highBrakeMaterial=new THREE.MeshStandardMaterial({color:0xff2638,emissive:0xff1020,emissiveIntensity:.08,transparent:true,opacity:.48,roughness:.22,metalness:.02,depthWrite:false});
+ const lampWidth=Math.max(.30,finalDims.x*.20);
+ peugeot206HighBrakeLamp=new THREE.Mesh(new THREE.BoxGeometry(lampWidth,.028,.012),highBrakeMaterial);
+ peugeot206HighBrakeLamp.name='206_HIGH_MOUNTED_BRAKE_LAMP';
+ const highLampWorldAnchor=new THREE.Vector3(
+  rearLampCenter.x,
+  Math.min(finalBounds.max.y-.10,rearLampCenter.y+finalDims.y*.22),
+  rearLampCenter.z
+ );
  peugeot206HighBrakeLamp.position.copy(model.worldToLocal(highLampWorldAnchor));
+ // Keep the lamp's long axis horizontal in world space after GLB rotation.
+ peugeot206HighBrakeLamp.quaternion.copy(model.getWorldQuaternion(new THREE.Quaternion()).invert());
  model.add(peugeot206HighBrakeLamp);
  updatePeugeot206RearLights();
  // Keep fender shells as opaque, depth-tested exterior panels.
