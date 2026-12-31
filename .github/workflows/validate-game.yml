@@ -35,8 +35,9 @@ jobs:
                   self.all = []
               def handle_starttag(self, tag, attrs):
                   if tag.lower() == "script":
+                      values = {k.lower(): (v or "").lower() for k, v in attrs}
                       self.active = True
-                      self.external = any(k.lower() == "src" for k, _ in attrs)
+                      self.external = "src" in values or values.get("type") in ("importmap", "application/json", "application/ld+json")
                       self.parts = []
               def handle_data(self, data):
                   if self.active and not self.external:
