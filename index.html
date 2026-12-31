@@ -285,12 +285,13 @@ const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,3000);
 const isMobileGPU=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 // High-detail quality preset: prioritise image clarity and lighting over download/render size.
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
-let renderScale=isMobileGPU?1.35:1.8;
+// Render at a sharper native-like scale while avoiding excessive supersampling on phones.
+let renderScale=isMobileGPU?1.55:1.8;
 let qualityFrames=0,qualitySampleStart=performance.now(),adaptiveQualityLevel=0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderScale));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x273b62,0x090d18,.24));
 scene.add(new THREE.AmbientLight(0x263653,.19));
-const sun=new THREE.DirectionalLight(0x8ba9df,.38);sun.position.set(-55,17,48);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1536:2048,isMobileGPU?1536:2048);sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;sun.shadow.camera.near=1;sun.shadow.camera.far=190;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.012;sun.shadow.radius=5;scene.add(sun);
+const sun=new THREE.DirectionalLight(0x8ba9df,.38);sun.position.set(-55,17,48);sun.castShadow=true;sun.shadow.mapSize.set(isMobileGPU?1024:2048,isMobileGPU?1024:2048);sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;sun.shadow.camera.near=1;sun.shadow.camera.far=190;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.012;sun.shadow.radius=5;scene.add(sun);
 // Soft studio reflection environment for metallic car paint and clear headlamp lenses.
 const carStudioCanvas=document.createElement('canvas');carStudioCanvas.width=1024;carStudioCanvas.height=512;
 const carStudioCtx=carStudioCanvas.getContext('2d');
@@ -378,6 +379,7 @@ const city=new THREE.Group();scene.add(city);city.visible=false;
 // Static city collision bounds used by every selectable vehicle.
 const cityColliders=[];
 const cityCollisionMeshes=[];
+const cityCollisionLargeMeshes=[];
 const cityCollisionGrid=new Map();
 const collisionCellSize=32;
 const collisionCellKey=(x,z)=>x+','+z;
@@ -628,30 +630,32 @@ cityMap.traverse(obj=>{
  // poles, fences and other park props in the solid-obstacle set.
  if(/road|street|asphalt|pavement|sidewalk|driveway|terrain|ground|grass|lane|marking|curb|paint|decal/i.test(name))return;
  let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
- // Include thin vertical props such as tree trunks, signposts and lamp poles.
- if(size.y<.16||size.x<.035||size.z<.035||size.x>100||size.z>100)return;
+ // Keep building shells and solid props, including very large building meshes.
+ if(size.y<.16||size.x<.035||size.z<.035||size.x>1200||size.z>1200)return;
  cityCollisionMeshes.push(obj);
 });
-// Build a static spatial grid once so each frame tests only nearby building meshes.
+// Index ordinary meshes in the spatial grid. Very large meshes are retained in
+// a separate short list instead of being silently discarded by the cell limit.
 cityCollisionGrid.clear();
+cityCollisionLargeMeshes.length=0;
 for(const mesh of cityCollisionMeshes){
  try{
   mesh.updateWorldMatrix(true,false);
   const bounds=safeObjectBounds(mesh);
-  // Cache world-space bounds for fast swept vehicle collision checks.
   mesh.userData.amirCollisionBounds=bounds.clone();
   const minX=Math.floor(bounds.min.x/collisionCellSize),maxX=Math.floor(bounds.max.x/collisionCellSize);
   const minZ=Math.floor(bounds.min.z/collisionCellSize),maxZ=Math.floor(bounds.max.z/collisionCellSize);
-  if((maxX-minX+1)*(maxZ-minZ+1)>256)continue;
+  const coveredCells=(maxX-minX+1)*(maxZ-minZ+1);
+  if(coveredCells>256){cityCollisionLargeMeshes.push(mesh);continue;}
   for(let gx=minX;gx<=maxX;gx++)for(let gz=minZ;gz<=maxZ;gz++){
    const key=collisionCellKey(gx,gz);
    let bucket=cityCollisionGrid.get(key);
    if(!bucket){bucket=[];cityCollisionGrid.set(key,bucket);}
    bucket.push(mesh);
   }
- }catch(gridError){console.warn('Skipping collision-grid entry',mesh.name,gridError);}
+ }catch(gridError){console.warn('Skipping invalid collision-grid entry',mesh.name,gridError);}
 }
-console.info('City building collision meshes ready',cityCollisionMeshes.length,'spatial cells',cityCollisionGrid.size);
+console.info('City collision meshes ready',cityCollisionMeshes.length,'large meshes',cityCollisionLargeMeshes.length,'spatial cells',cityCollisionGrid.size);
 city.add(cityMap);
  cityMapReady=true;
  console.info('Downtown map loaded',{dimensions:dims.toArray(),scale:mapScale});
@@ -1591,6 +1595,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
     const bucket=cityCollisionGrid.get(collisionCellKey(gx,gz));
     if(bucket)for(const mesh of bucket)collisionCandidatesSet.add(mesh);
    }
+   for(const mesh of cityCollisionLargeMeshes)collisionCandidatesSet.add(mesh);
    const collisionCandidates=[...collisionCandidatesSet];
    // Swept footprint test against cached world-space bounds catches narrow
    // vertical props even when a ray would pass between their triangles.
