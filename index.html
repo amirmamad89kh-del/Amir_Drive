@@ -380,7 +380,13 @@ function rebuildCityCollisionIndex(){
   if(clearlyWalkable&&!clearlyStructural)return;
   try{
    obj.updateWorldMatrix(true,false);
-   const bounds=safeObjectBounds(obj),size=bounds.getSize(new THREE.Vector3());
+   // A mesh collider needs only that mesh's geometry bounds. Avoid recursively
+   // traversing the same subtree through safeObjectBounds for every city mesh.
+   const geometry=obj.geometry;
+   if(!geometry.boundingBox)geometry.computeBoundingBox();
+   if(!geometry.boundingBox||!geometry.boundingBox.min||!geometry.boundingBox.max)return;
+   const bounds=new THREE.Box3().copy(geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+   const size=bounds.getSize(new THREE.Vector3());
    if(![bounds.min.x,bounds.min.y,bounds.min.z,bounds.max.x,bounds.max.y,bounds.max.z].every(Number.isFinite))return;
    if(size.y<.35||size.x<.008||size.z<.008||size.x>1200||size.z>1200)return;
    obj.userData.amirCollisionBounds=bounds.clone();obj.userData.amirCollisionSize=size;
@@ -2073,28 +2079,33 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    car.updateMatrixWorld(true);
    // Full-city surface raycasts are expensive on mobile; refresh every six frames
    // and smoothly interpolate the cached contact values between samples.
-   const refreshSuspensionSamples=(++suspensionSampleFrame%12===0);
+   // Refresh contact points frequently and measure the surface relative to each
+   // wheel. Fixed world-height limits made raised curbs and uneven grass disappear.
+   const refreshSuspensionSamples=(++suspensionSampleFrame%3===0);
    for(const pivot of suspensionPivots.slice(0,4)){
     let surfaceDelta=pivot.userData.cachedSurfaceDelta;
     if(refreshSuspensionSamples||surfaceDelta===undefined){
      const wheelWorld=pivot.getWorldPosition(new THREE.Vector3());
-     // Start just above this wheel, not at a fixed world height, so raised curbs are detected reliably.
-     const rayOrigin=new THREE.Vector3(wheelWorld.x,wheelWorld.y+1.35,wheelWorld.z);
+     const rayOrigin=new THREE.Vector3(wheelWorld.x,wheelWorld.y+1.45,wheelWorld.z);
      cityRaycaster.set(rayOrigin,new THREE.Vector3(0,-1,0));
-     cityRaycaster.near=0;cityRaycaster.far=3.9;
+     cityRaycaster.near=0;cityRaycaster.far=5.25;
      let surfaceY=-.16;
      if(cityMapReady&&cityMap){
       const surfaceHits=cityRaycaster.intersectObject(cityMap,true);
-      // Suspension must follow upward-facing drive surfaces, not roofs or
-      // underside/back-facing triangles in the imported city mesh.
-      const validSurface=surfaceHits.find(hit=>{
-       if(!hit.face)return false;
+      let bestHit=null,bestDistance=Infinity;
+      for(const hit of surfaceHits){
+       if(!hit.face)continue;
        const worldNormal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-       return worldNormal.y>.58&&hit.point.y>=-.32&&hit.point.y<=.52;
-      });
-      if(validSurface)surfaceY=validSurface.point.y;
+       if(worldNormal.y<.42)continue;
+       const relativeHeight=hit.point.y-wheelWorld.y;
+       if(relativeHeight>1.5||relativeHeight< -3.7)continue;
+       const distance=Math.abs(relativeHeight);
+       if(distance<bestDistance){bestDistance=distance;bestHit=hit;}
+      }
+      if(bestHit)surfaceY=bestHit.point.y;
      }
-     surfaceDelta=THREE.MathUtils.clamp(surfaceY-(-.16),-.08,.48);
+     // Keep the suspension target broad enough for curbs, ramps and grass edges.
+     surfaceDelta=THREE.MathUtils.clamp(surfaceY-(-.16),-.42,1.05);
      pivot.userData.cachedSurfaceDelta=surfaceDelta;
     }
     wheelContacts.push({pivot,surfaceDelta,x:pivot.position.x,z:pivot.position.z});
@@ -2108,7 +2119,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    const wheelbase=Math.max(1.5,Math.abs(Math.max(...wheelContacts.map(c=>c.z))-Math.min(...wheelContacts.map(c=>c.z))));
    const trackWidth=Math.max(1.1,Math.abs(Math.max(...wheelContacts.map(c=>c.x))-Math.min(...wheelContacts.map(c=>c.x))));
    // A single pair climbing a curb now creates a visible body roll matching the curb's height.
-   const bodyTarget=THREE.MathUtils.clamp(meanHeight,0,.48);
+   const bodyTarget=THREE.MathUtils.clamp(meanHeight,-.28,1.05);
    car.userData.suspensionY=THREE.MathUtils.damp(car.userData.suspensionY||0,bodyTarget,10,dt);
    car.position.y=car.userData.suspensionY-.06;
    const pitchTarget=THREE.MathUtils.clamp(Math.atan2(rearHeight-frontHeight,wheelbase)*.92,-.25,.25);
@@ -2120,7 +2131,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    for(const contact of wheelContacts){
     const baseY=contact.pivot.userData.suspensionBaseY??contact.pivot.position.y;
     contact.pivot.userData.suspensionBaseY=baseY;
-    const travel=THREE.MathUtils.clamp(contact.surfaceDelta-car.userData.suspensionY,-.34,.34);
+    const travel=THREE.MathUtils.clamp(contact.surfaceDelta-car.userData.suspensionY,-.48,.52);
     contact.pivot.position.y=THREE.MathUtils.damp(contact.pivot.position.y,baseY+travel,15,dt);
    }
   }else{
