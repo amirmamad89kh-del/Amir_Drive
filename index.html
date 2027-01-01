@@ -2022,8 +2022,12 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
     const probeHeights=[.38,.92,1.48,2.02];
     // Cover the full vehicle width so narrow poles and street furniture are detected.
     const probeLateralOffsets=[-1.08,-.54,0,.54,1.08];
-    const frontX=Math.sin(heading)*.92,frontZ=Math.cos(heading)*.92;
-    const rayLength=travel+.42;
+    // Start the sweep at the leading bumper: front while driving forward,
+    // rear while reversing. This prevents reverse motion from starting its
+    // collision probes beyond the back of the vehicle.
+    const leadingSign=distance>=0?1:-1;
+    const frontX=Math.sin(heading)*(.92*leadingSign),frontZ=Math.cos(heading)*(.92*leadingSign);
+    const rayLength=travel+.72;
     for(const height of probeHeights){
      for(const lateral of probeLateralOffsets){
       const offsetX=frontX+sideX*lateral;
@@ -2033,12 +2037,19 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
       cityRaycaster.far=rayLength;
       cityRaycaster.set(collisionProbeOrigin,collisionMoveDirection);
       let wallHits=cityRaycaster.intersectObjects(nearbyCollisionCandidates,false);
-      if(!wallHits.some(hit=>hit.face&&Math.abs(hit.face.normal.y)<.62)){
+      // Face normals from imported GLBs are local-space values. Transform them
+      // to world space before deciding whether a hit is a vertical obstacle.
+      const hasVerticalHit=hits=>hits.some(hit=>{
+       if(!hit.face)return false;
+       const worldNormal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+       return Math.abs(worldNormal.y)<.72;
+      });
+      if(!hasVerticalHit(wallHits)){
        const reverseOrigin=collisionProbeOrigin.clone().addScaledVector(collisionMoveDirection,rayLength);
        cityRaycaster.set(reverseOrigin,collisionMoveDirection.clone().negate());
        wallHits=cityRaycaster.intersectObjects(nearbyCollisionCandidates,false);
       }
-      if(wallHits.some(hit=>hit.face&&Math.abs(hit.face.normal.y)<.62)){
+      if(hasVerticalHit(wallHits)){
        blocked=true;
        break;
       }
