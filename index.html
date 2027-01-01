@@ -436,7 +436,10 @@ garageFloor.onBeforeRender=(activeRenderer,activeScene,activeCamera)=>{
 // Open dyno / ECU-remap bay is added after the imported shell loads.
 // Load the garage model, then remove the complete blue Subaru vehicle node by its normalized exact name.
 new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
+ let uploadedGarageForRecovery=null;
+ try{
  const uploadedGarage=gltf.scene;
+ uploadedGarageForRecovery=uploadedGarage;
  const vehicleNodes=[];
  uploadedGarage.traverse(node=>{
   const normalizedName=String(node.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -500,6 +503,7 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  // Large wall-mounted dyno television with vehicle power and live-style telemetry.
  const dynoScreenCanvas=document.createElement('canvas');dynoScreenCanvas.width=1280;dynoScreenCanvas.height=720;
  const dynoScreenCtx=dynoScreenCanvas.getContext('2d');
+ if(!dynoScreenCtx)throw new Error('Garage telemetry canvas 2D context unavailable');
  const dynoGradient=dynoScreenCtx.createLinearGradient(0,0,1280,720);dynoGradient.addColorStop(0,'#07121d');dynoGradient.addColorStop(1,'#101b29');
  dynoScreenCtx.fillStyle=dynoGradient;dynoScreenCtx.fillRect(0,0,1280,720);
  dynoScreenCtx.fillStyle='#d9274c';dynoScreenCtx.fillRect(0,0,18,720);
@@ -778,6 +782,32 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  }
  console.info('AMIR DRIVE garage props added: tool chests, shelves, tyres, jacks, compressor, chargers, extinguishers, stools and service gear');
  console.info('AMIR DRIVE: open dyno bay, rollers and four restraint straps activated');
+
+ }catch(garageBuildError){
+  console.error('Garage scene construction failed; activating safe garage fallback.',garageBuildError,garageBuildError?.stack);
+  if(uploadedGarageForRecovery)uploadedGarageForRecovery.visible=false;
+  garageGroup.visible=true;
+  garageFloor.visible=true;
+  garageFloorMaterial.uniforms.reflectivity.value=.12;
+  const fallbackGarage=new THREE.Group();
+  fallbackGarage.name='AMIR_GARAGE_SAFE_FALLBACK';
+  const fallbackWallMat=new THREE.MeshStandardMaterial({color:0x202832,roughness:.82,metalness:.12});
+  const fallbackFloorMat=new THREE.MeshStandardMaterial({color:0x4a515a,roughness:.72,metalness:.18});
+  const fallbackWall=new THREE.Mesh(new THREE.BoxGeometry(24,7,.35),fallbackWallMat);
+  fallbackWall.position.set(0,3.5,-11.8);fallbackGarage.add(fallbackWall);
+  const fallbackSideA=new THREE.Mesh(new THREE.BoxGeometry(.35,7,23),fallbackWallMat);
+  fallbackSideA.position.set(-11.8,3.5,-.2);fallbackGarage.add(fallbackSideA);
+  const fallbackSideB=fallbackSideA.clone();fallbackSideB.position.x=11.8;fallbackGarage.add(fallbackSideB);
+  const fallbackFloor=new THREE.Mesh(new THREE.PlaneGeometry(24,23),fallbackFloorMat);
+  fallbackFloor.rotation.x=-Math.PI/2;fallbackFloor.position.set(0,-.09,0);fallbackFloor.receiveShadow=true;fallbackGarage.add(fallbackFloor);
+  for(const x of [-7,-3.5,0,3.5,7]){
+   const strip=new THREE.Mesh(new THREE.BoxGeometry(2.2,.045,.12),new THREE.MeshBasicMaterial({color:0xd8e7f5}));
+   strip.position.set(x,6.55,-11.55);fallbackGarage.add(strip);
+  }
+  garageGroup.add(fallbackGarage);
+  setLoadingStatus('گاراژ اصلی خطا داشت؛ گاراژ ایمن جایگزین فعال شد: '+(garageBuildError?.message||'خطای نامشخص'));
+  const copy=document.querySelector('#loading-copy');if(copy)copy.textContent='گاراژ ایمن فعال شد؛ جزئیات فنی گاراژ اصلی بارگذاری نشد.';
+ }
 },undefined,error=>{console.error('Supplied garage model failed to load; keeping the original garage fallback.',error);setLoadingStatus('بارگذاری گاراژ جدید ناموفق بود؛ گاراژ قبلی حفظ شد.');});
 // Load the uploaded downtown environment as the active driving map.
 const cityMapUrl='./3d-city-downtown-9-high.glb';
