@@ -1989,6 +1989,7 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   // Buildings remain solid obstacles; low curbs are traversable.
   let blocked=false;
   const dx=nextX-car.position.x,dz=nextZ-car.position.z,travel=Math.hypot(dx,dz);
+  if(travel>.001&&cityMap&&!cityMapReady)blocked=true;
   if(travel>.001&&cityMapReady&&cityMap){
    const sideX=Math.cos(heading),sideZ=-Math.sin(heading);
    collisionCandidateSet.clear();
