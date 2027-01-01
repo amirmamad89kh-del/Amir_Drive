@@ -1,2 +1,1 @@
-Build APK with bundled loading screen icon.
-1798750222274
+Build AMIR DRIVE 3D APK after score removal.
