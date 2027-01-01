@@ -1732,6 +1732,24 @@ const peugeot206LoadSuccess=async gltf=>{
    const rearZ=peugeot206RearWheels.reduce((sum,w)=>sum+w.position.z,0)/peugeot206RearWheels.length;
    const measured=Math.abs(frontZ-rearZ);
    if(Number.isFinite(measured)&&measured>.5)peugeot206Wheelbase=measured;
+   // Match the rear tire bottoms to the front tire bottoms. Some source GLB
+   // wheel nodes have different local origins, which can bury the rear axle.
+   model.updateMatrixWorld(true);
+   const lowestTireY=pivots=>pivots.map(p=>{
+    const roll=p.userData.rollPivot||p;
+    return new THREE.Box3().setFromObject(roll).min.y;
+   });
+   const frontBottoms=lowestTireY(peugeot206FrontWheels);
+   const rearBottoms=lowestTireY(peugeot206RearWheels);
+   const frontBottom=frontBottoms.reduce((a,b)=>a+b,0)/frontBottoms.length;
+   const rearBottom=rearBottoms.reduce((a,b)=>a+b,0)/rearBottoms.length;
+   const rearCorrection=THREE.MathUtils.clamp(frontBottom-rearBottom,-.28,.28);
+   for(const pivot of peugeot206RearWheels){
+    pivot.position.y+=rearCorrection;
+    pivot.userData.suspensionBaseY=pivot.position.y;
+    if(pivot.userData.rollPivot)pivot.userData.rollPivot.updateMatrixWorld(true);
+   }
+   console.info('Peugeot 206 rear tire ground alignment',{frontBottom,rearBottom,rearCorrection});
    // Align dyno rollers to the actual front axle of the imported 206.
    car.updateMatrixWorld(true);
    const frontCenters=peugeot206FrontWheels.map(w=>w.getWorldPosition(new THREE.Vector3()));
@@ -2123,11 +2141,15 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
   if(selectedCar==='peugeot206'&&peugeot206Wheels.length){
    const roadWheelSpin=direction*(speed/3.6)*dt*2.9;
    const frontRolls=new Set(peugeot206FrontWheels.map(p=>p.userData.rollPivot).filter(Boolean));
-   for(const wheel of peugeot206Wheels)wheel.rotateX(roadWheelSpin+(frontRolls.has(wheel)?dynoFrontSpin:0));
+   // Spin the inner roll pivots on every axle; keep steering on the outer
+   // front pivots so steering cannot overwrite the tire's rolling rotation.
+   for(const wheel of peugeot206Wheels){
+    wheel.rotation.x+=roadWheelSpin+(frontRolls.has(wheel)?dynoFrontSpin:0);
+   }
    // Front steering pivots remain independent from their rolling pivots.
    const steeringAngle=peugeot206SteeringAngle;
-   for(const wheel of peugeot206FrontWheels){wheel.rotation.set(0,steeringAngle,0);wheel.updateMatrix();}
-   for(const wheel of peugeot206RearWheels){wheel.rotation.set(0,0,0);wheel.updateMatrix();}
+   for(const wheel of peugeot206FrontWheels){wheel.rotation.y=steeringAngle;wheel.updateMatrix();}
+   for(const wheel of peugeot206RearWheels){wheel.rotation.y=0;wheel.updateMatrix();}
   }
   else if(selectedCar!=='peugeot206'){
    const front=universalFrontWheels[selectedCar]||[],rear=universalRearWheels[selectedCar]||[];
