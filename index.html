@@ -1684,6 +1684,7 @@ const peugeot206LoadSuccess=async gltf=>{
    model.add(steerPivot);
    const rollPivot=new THREE.Group();
    rollPivot.name='PEUGEOT206_ROLL_PIVOT_'+wheelAssembly.name.slice(-2);
+   steerPivot.userData.rollPivot=rollPivot;
    steerPivot.add(rollPivot);
    rollPivot.attach(wheelAssembly);
    wheelAssembly.visible=true;
@@ -2115,22 +2116,30 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
    car.rotation.x=THREE.MathUtils.damp(car.rotation.x,0,8,dt);
    car.rotation.z=THREE.MathUtils.damp(car.rotation.z,0,8,dt);
   }
+  const dynoLowSpeedTest=garageGroup.visible&&speed<7;
+  // On the garage rollers, keep the front axle turning gently even while the
+  // car body stays stationary. The rear wheels continue to follow road speed.
+  const dynoFrontSpin=dynoLowSpeedTest?1.35*dt:0;
   if(selectedCar==='peugeot206'&&peugeot206Wheels.length){
-   const wheelSpin=direction*(speed/3.6)*dt*2.9;
-   for(const wheel of peugeot206Wheels)wheel.rotateX(wheelSpin);
-    // Front wheels steer around their vertical axis; rear wheels only roll.
-    const steeringAngle=peugeot206SteeringAngle;
-    for(const wheel of peugeot206FrontWheels){wheel.rotation.set(0,steeringAngle,0);wheel.updateMatrix();}
-    // Rear axle stays straight; only its tires roll with vehicle travel.
-    for(const wheel of peugeot206RearWheels){wheel.rotation.set(0,0,0);wheel.updateMatrix();}
+   const roadWheelSpin=direction*(speed/3.6)*dt*2.9;
+   const frontRolls=new Set(peugeot206FrontWheels.map(p=>p.userData.rollPivot).filter(Boolean));
+   for(const wheel of peugeot206Wheels)wheel.rotateX(roadWheelSpin+(frontRolls.has(wheel)?dynoFrontSpin:0));
+   // Front steering pivots remain independent from their rolling pivots.
+   const steeringAngle=peugeot206SteeringAngle;
+   for(const wheel of peugeot206FrontWheels){wheel.rotation.set(0,steeringAngle,0);wheel.updateMatrix();}
+   for(const wheel of peugeot206RearWheels){wheel.rotation.set(0,0,0);wheel.updateMatrix();}
   }
   else if(selectedCar!=='peugeot206'){
    const front=universalFrontWheels[selectedCar]||[],rear=universalRearWheels[selectedCar]||[];
-   const wheelSpin=direction*(speed/3.6)*dt*2.9;
+   const roadWheelSpin=direction*(speed/3.6)*dt*2.9;
    const steeringAngle=universalSteerAngle;
    for(const pivot of front){pivot.rotation.y=steeringAngle;pivot.updateMatrix();}
    for(const pivot of rear){pivot.rotation.y=0;pivot.updateMatrix();}
-   for(const pivot of [...front,...rear])if(pivot.userData.rollPivot)pivot.userData.rollPivot.rotation.x+=wheelSpin;
+   for(const pivot of front)if(pivot.userData.rollPivot)pivot.userData.rollPivot.rotation.x+=roadWheelSpin+dynoFrontSpin;
+   for(const pivot of rear)if(pivot.userData.rollPivot)pivot.userData.rollPivot.rotation.x+=roadWheelSpin;
+  }
+  if(dynoLowSpeedTest){
+   for(const roller of (window.__amirDynoRollers||[]))roller.rotation.x-=dynoFrontSpin*1.55;
   }
   
   updatePeugeot206RearLights();
