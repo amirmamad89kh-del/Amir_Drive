@@ -2053,30 +2053,11 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      const bounds=mesh.userData.amirCollisionBounds;
      return !bounds||bounds.intersectsBox(sweptBounds);
     });
-    // Check an oriented vehicle footprint at short intervals BEFORE moving.
-    // Each imported mesh has its own collider, including narrow vertical props.
-    const sweepSteps=Math.max(1,Math.ceil(travel/.30));
-    const halfX=Math.abs(Math.cos(heading))*1.08+Math.abs(Math.sin(heading))*2.10;
-    const halfZ=Math.abs(Math.sin(heading))*1.08+Math.abs(Math.cos(heading))*2.10;
-    for(let step=1;step<=sweepSteps&&!blocked;step++){
-     const t=step/sweepSteps,px=car.position.x+dx*t,pz=car.position.z+dz*t;
-     collisionVehicleMin.set(px-halfX,car.position.y+.12,pz-halfZ);
-     collisionVehicleMax.set(px+halfX,car.position.y+2.18,pz+halfZ);
-     collisionVehicleBounds.set(collisionVehicleMin,collisionVehicleMax);
-     for(const mesh of nearbyCollisionCandidates){
-      const bounds=mesh.userData.amirCollisionBounds,size=mesh.userData.amirCollisionSize;
-      if(!bounds||!size||size.y<.35)continue;
-      // Normal-sized objects use their own world-space AABB; no face-normal
-      // or raycast success is required to stop the vehicle.
-      if(size.x<=80&&size.z<=80&&bounds.intersectsBox(collisionVehicleBounds)){blocked=true;break;}
-     }
-    }
-    // A giant merged mesh cannot use its district-sized AABB. For those meshes,
-    // test actual triangles with horizontal rays in both directions.
+    // Never stop the car from an AABB overlap alone: imported city meshes
+    // often have oversized bounds that extend into otherwise clear road space.
+    // Use bounds only as a broad-phase filter, then verify real mesh triangles.
     if(!blocked){
-     const rayCandidates=nearbyCollisionCandidates.filter(mesh=>{
-      const size=mesh.userData.amirCollisionSize;return !size||size.x>80||size.z>80;
-     });
+     const rayCandidates=nearbyCollisionCandidates;
      const probeHeights=[.38,.92,1.48,2.02],probeLateralOffsets=[-1.08,-.54,0,.54,1.08];
      const leadingSign=distance>=0?1:-1;
      const frontX=Math.sin(heading)*(.92*leadingSign),frontZ=Math.cos(heading)*(.92*leadingSign);
