@@ -365,6 +365,41 @@ const cityCollisionGrid=new Map();
 const collisionCellSize=32;
 const collisionCellKey=(x,z)=>x+','+z;
 const cityRaycaster=new THREE.Raycaster();
+const collisionVehicleBounds=new THREE.Box3();
+const collisionVehicleMin=new THREE.Vector3();
+const collisionVehicleMax=new THREE.Vector3();
+function rebuildCityCollisionIndex(){
+ cityCollisionMeshes.length=0;cityCollisionGrid.clear();cityCollisionLargeMeshes.length=0;
+ if(!cityMap)return 0;
+ cityMap.updateMatrixWorld(true);
+ cityMap.traverse(obj=>{
+  if(!obj.isMesh||!obj.geometry)return;
+  const name=(obj.name||'').toLowerCase();
+  const clearlyStructural=/(building|house|wall|facade|structure|shop|store|tower|apartment|column|pillar|ستون|ساختمان)/i.test(name);
+  const clearlyWalkable=/(^|[_ .-])(road|street|asphalt|pavement|sidewalk|footpath|walkway|driveway|terrain|ground|grass|lane|marking|curb|paint|decal)(?=$|[_ .-])/i.test(name);
+  if(clearlyWalkable&&!clearlyStructural)return;
+  try{
+   obj.updateWorldMatrix(true,false);
+   const bounds=safeObjectBounds(obj),size=bounds.getSize(new THREE.Vector3());
+   if(![bounds.min.x,bounds.min.y,bounds.min.z,bounds.max.x,bounds.max.y,bounds.max.z].every(Number.isFinite))return;
+   if(size.y<.35||size.x<.008||size.z<.008||size.x>1200||size.z>1200)return;
+   obj.userData.amirCollisionBounds=bounds.clone();obj.userData.amirCollisionSize=size;
+   cityCollisionMeshes.push(obj);
+  }catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);}
+ });
+ for(const mesh of cityCollisionMeshes){
+  const bounds=mesh.userData.amirCollisionBounds;
+  const minX=Math.floor(bounds.min.x/collisionCellSize),maxX=Math.floor(bounds.max.x/collisionCellSize);
+  const minZ=Math.floor(bounds.min.z/collisionCellSize),maxZ=Math.floor(bounds.max.z/collisionCellSize);
+  if((maxX-minX+1)*(maxZ-minZ+1)>256){cityCollisionLargeMeshes.push(mesh);continue;}
+  for(let gx=minX;gx<=maxX;gx++)for(let gz=minZ;gz<=maxZ;gz++){
+   const key=collisionCellKey(gx,gz);let bucket=cityCollisionGrid.get(key);
+   if(!bucket){bucket=[];cityCollisionGrid.set(key,bucket);}bucket.push(mesh);
+  }
+ }
+ console.info('Per-mesh city collision colliders ready',{meshes:cityCollisionMeshes.length,largeMeshes:cityCollisionLargeMeshes.length,spatialCells:cityCollisionGrid.size});
+ return cityCollisionMeshes.length;
+}
 const garageGroup=new THREE.Group();scene.add(garageGroup);
 const garageFloorGeometry=new THREE.PlaneGeometry(90,90);
 const garageReflectionTarget=new THREE.WebGLRenderTarget(isMobileGPU?256:1024,isMobileGPU?256:1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,generateMipmaps:!isMobileGPU});
@@ -1003,53 +1038,15 @@ new GLTFLoader().load(AMIR_GREEN_TREE_URL,gltf=>{
    }
   }
  });
- // Keep solid building collision, while allowing driving across sidewalks and grass.
-cityCollisionMeshes.length=0;
-cityMap.updateMatrixWorld(true);
-cityMap.traverse(obj=>{
- if(!obj.isMesh||!obj.geometry)return;
- const name=(obj.name||'').toLowerCase();
- // Never discard a named building/wall merely because its name also contains
- // a surface word such as "ground" or "lane".
- const clearlyStructural=/(building|house|wall|facade|structure|shop|store|tower|apartment|column|pillar|ستون|ساختمان)/i.test(name);
- const clearlyWalkable=/(^|[_ .-])(road|street|asphalt|pavement|sidewalk|footpath|walkway|driveway|terrain|ground|grass|lane|marking|curb|paint|decal)(?=$|[_ .-])/i.test(name);
- if(clearlyWalkable&&!clearlyStructural)return;
- let box,size;try{box=safeObjectBounds(obj);if(!Number.isFinite(box.min.x)||!Number.isFinite(box.max.z))return;size=box.getSize(new THREE.Vector3());}catch(error){console.warn('Skipping invalid city collision mesh',obj.name,error);return;}
- // Include every meaningful upright object: buildings, lamp posts, poles,
- // signs, columns, fences and narrow props. Thin poles must not be filtered out.
- // Flat walkable surfaces are still excluded above by their explicit names.
- if(size.y<.35||size.x<.008||size.z<.008||size.x>1200||size.z>1200)return;
- cityCollisionMeshes.push(obj);
-});
-// Index ordinary meshes in the spatial grid. Very large meshes are retained in
-// a separate short list instead of being silently discarded by the cell limit.
-cityCollisionGrid.clear();
-cityCollisionLargeMeshes.length=0;
-for(const mesh of cityCollisionMeshes){
- try{
-  mesh.updateWorldMatrix(true,false);
-  const bounds=safeObjectBounds(mesh);
-  mesh.userData.amirCollisionBounds=bounds.clone();
-  const minX=Math.floor(bounds.min.x/collisionCellSize),maxX=Math.floor(bounds.max.x/collisionCellSize);
-  const minZ=Math.floor(bounds.min.z/collisionCellSize),maxZ=Math.floor(bounds.max.z/collisionCellSize);
-  const coveredCells=(maxX-minX+1)*(maxZ-minZ+1);
-  if(coveredCells>256){cityCollisionLargeMeshes.push(mesh);continue;}
-  for(let gx=minX;gx<=maxX;gx++)for(let gz=minZ;gz<=maxZ;gz++){
-   const key=collisionCellKey(gx,gz);
-   let bucket=cityCollisionGrid.get(key);
-   if(!bucket){bucket=[];cityCollisionGrid.set(key,bucket);}
-   bucket.push(mesh);
-  }
- }catch(gridError){console.warn('Skipping invalid collision-grid entry',mesh.name,gridError);}
-}
-console.info('City collision meshes ready',cityCollisionMeshes.length,'large meshes',cityCollisionLargeMeshes.length,'spatial cells',cityCollisionGrid.size);
-city.add(cityMap);
- cityMapReady=true;
+ // Attach the city before measuring per-mesh collision volumes.
+ city.add(cityMap);
+ rebuildCityCollisionIndex();
+ cityMapReady=cityCollisionMeshes.length>0;
  console.info('Downtown map loaded',{dimensions:dims.toArray(),scale:mapScale});
  }catch(citySetupError){
   // A valid GLB must remain usable even if optional alignment, material or collision setup fails.
   console.error('City enhancement failed; keeping the original loaded map',citySetupError,citySetupError?.stack);
-  try{cityMap.updateMatrixWorld(true);if(cityMap.parent!==city)city.add(cityMap);cityMap.visible=true;cityMapReady=true;console.warn('Original city map attached in compatibility mode');}
+  try{cityMap.updateMatrixWorld(true);if(cityMap.parent!==city)city.add(cityMap);cityMap.visible=true;rebuildCityCollisionIndex();cityMapReady=cityCollisionMeshes.length>0;console.warn('Original city map attached with fallback colliders',cityCollisionMeshes.length);}
   catch(cityFallbackError){console.error('City compatibility fallback failed',cityFallbackError,cityFallbackError?.stack);}
  }
 },undefined,error=>{
@@ -2019,61 +2016,47 @@ function animate(){animationFrameId=requestAnimationFrame(animate);if(document.h
      const bounds=mesh.userData.amirCollisionBounds;
      return !bounds||bounds.intersectsBox(sweptBounds);
     });
-    const probeHeights=[.38,.92,1.48,2.02];
-    // Cover the full vehicle width so narrow poles and street furniture are detected.
-    const probeLateralOffsets=[-1.08,-.54,0,.54,1.08];
-    // Start the sweep at the leading bumper: front while driving forward,
-    // rear while reversing. This prevents reverse motion from starting its
-    // collision probes beyond the back of the vehicle.
-    const leadingSign=distance>=0?1:-1;
-    const frontX=Math.sin(heading)*(.92*leadingSign),frontZ=Math.cos(heading)*(.92*leadingSign);
-    const rayLength=travel+.72;
-    for(const height of probeHeights){
-     for(const lateral of probeLateralOffsets){
-      const offsetX=frontX+sideX*lateral;
-      const offsetZ=frontZ+sideZ*lateral;
-      collisionProbeOrigin.set(car.position.x+offsetX,car.position.y+height,car.position.z+offsetZ);
-      cityRaycaster.near=.01;
-      cityRaycaster.far=rayLength;
-      cityRaycaster.set(collisionProbeOrigin,collisionMoveDirection);
-      let wallHits=cityRaycaster.intersectObjects(nearbyCollisionCandidates,false);
-      // Face normals from imported GLBs are local-space values. Transform them
-      // to world space before deciding whether a hit is a vertical obstacle.
-      const hasVerticalHit=hits=>hits.some(hit=>{
-       if(!hit.face)return false;
-       const worldNormal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-       return Math.abs(worldNormal.y)<.72;
-      });
-      if(!hasVerticalHit(wallHits)){
-       const reverseOrigin=collisionProbeOrigin.clone().addScaledVector(collisionMoveDirection,rayLength);
-       cityRaycaster.set(reverseOrigin,collisionMoveDirection.clone().negate());
-       wallHits=cityRaycaster.intersectObjects(nearbyCollisionCandidates,false);
-      }
-      if(hasVerticalHit(wallHits)){
-       blocked=true;
-       break;
-      }
-     }
-     if(blocked)break;
-    }
-    // Bounds fallback for thin or one-sided vertical props (for example
-    // lamp posts and sign poles). Test several positions along the travelled
-    // path instead of treating every broad swept-AABB candidate as a hit.
-    if(!blocked){
+    // Check an oriented vehicle footprint at short intervals BEFORE moving.
+    // Each imported mesh has its own collider, including narrow vertical props.
+    const sweepSteps=Math.max(1,Math.ceil(travel/.30));
+    const halfX=Math.abs(Math.cos(heading))*1.08+Math.abs(Math.sin(heading))*2.10;
+    const halfZ=Math.abs(Math.sin(heading))*1.08+Math.abs(Math.cos(heading))*2.10;
+    for(let step=1;step<=sweepSteps&&!blocked;step++){
+     const t=step/sweepSteps,px=car.position.x+dx*t,pz=car.position.z+dz*t;
+     collisionVehicleMin.set(px-halfX,car.position.y+.12,pz-halfZ);
+     collisionVehicleMax.set(px+halfX,car.position.y+2.18,pz+halfZ);
+     collisionVehicleBounds.set(collisionVehicleMin,collisionVehicleMax);
      for(const mesh of nearbyCollisionCandidates){
-      const bounds=mesh.userData.amirCollisionBounds;
-      if(!bounds)continue;
-      if(bounds.max.y<car.position.y+.12||bounds.min.y>car.position.y+2.18)continue;
-      let overlapsPath=false;
-      for(let step=0;step<=4;step++){
-       const t=step/4;
-       const px=car.position.x+dx*t,pz=car.position.z+dz*t;
-       if(px+1.08>=bounds.min.x&&px-1.08<=bounds.max.x&&
-          pz+2.10>=bounds.min.z&&pz-2.10<=bounds.max.z){
-        overlapsPath=true;break;
+      const bounds=mesh.userData.amirCollisionBounds,size=mesh.userData.amirCollisionSize;
+      if(!bounds||!size||size.y<.35)continue;
+      // Normal-sized objects use their own world-space AABB; no face-normal
+      // or raycast success is required to stop the vehicle.
+      if(size.x<=80&&size.z<=80&&bounds.intersectsBox(collisionVehicleBounds)){blocked=true;break;}
+     }
+    }
+    // A giant merged mesh cannot use its district-sized AABB. For those meshes,
+    // test actual triangles with horizontal rays in both directions.
+    if(!blocked){
+     const rayCandidates=nearbyCollisionCandidates.filter(mesh=>{
+      const size=mesh.userData.amirCollisionSize;return !size||size.x>80||size.z>80;
+     });
+     const probeHeights=[.38,.92,1.48,2.02],probeLateralOffsets=[-1.08,-.54,0,.54,1.08];
+     const leadingSign=distance>=0?1:-1;
+     const frontX=Math.sin(heading)*(.92*leadingSign),frontZ=Math.cos(heading)*(.92*leadingSign);
+     const rayLength=travel+.72;
+     for(const height of probeHeights){
+      for(const lateral of probeLateralOffsets){
+       collisionProbeOrigin.set(car.position.x+frontX+sideX*lateral,car.position.y+height,car.position.z+frontZ+sideZ*lateral);
+       cityRaycaster.near=.01;cityRaycaster.far=rayLength;cityRaycaster.set(collisionProbeOrigin,collisionMoveDirection);
+       let wallHits=cityRaycaster.intersectObjects(rayCandidates,false);
+       if(!wallHits.length){
+        const reverseOrigin=collisionProbeOrigin.clone().addScaledVector(collisionMoveDirection,rayLength);
+        cityRaycaster.set(reverseOrigin,collisionMoveDirection.clone().negate());
+        wallHits=cityRaycaster.intersectObjects(rayCandidates,false);
        }
+       if(wallHits.length){blocked=true;break;}
       }
-      if(overlapsPath){blocked=true;break;}
+      if(blocked)break;
      }
     }
    }
