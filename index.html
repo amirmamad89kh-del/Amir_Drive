@@ -590,6 +590,152 @@ new GLTFLoader().load('./garage/car.gltf?garage-clean=5',gltf=>{
  const consoleBody=new THREE.Mesh(new THREE.BoxGeometry(.85,1.35,.62),metalMat);consoleBody.position.y=.68;consoleGroup.add(consoleBody);
  const consoleScreen=new THREE.Mesh(new THREE.PlaneGeometry(.68,.48),new THREE.MeshBasicMaterial({color:0x0b5d82}));
  consoleScreen.position.set(0,1.02,.316);consoleGroup.add(consoleScreen);
+
+ // Expanded workshop dressing: realistic tool storage, service equipment and loose garage items.
+ // Keep the central vehicle/dyno approach clear; props are arranged around the perimeter.
+ const propBlack=new THREE.MeshStandardMaterial({color:0x101820,metalness:.72,roughness:.38});
+ const propRed=new THREE.MeshStandardMaterial({color:0xc62943,metalness:.42,roughness:.4});
+ const propBlue=new THREE.MeshStandardMaterial({color:0x17618a,metalness:.48,roughness:.4});
+ const propRubber=new THREE.MeshStandardMaterial({color:0x151719,roughness:.94});
+ const propSilver=new THREE.MeshStandardMaterial({color:0xaab4bd,metalness:.88,roughness:.25});
+ const propYellow=new THREE.MeshStandardMaterial({color:0xe8b52b,metalness:.34,roughness:.48});
+ const propGreen=new THREE.MeshStandardMaterial({color:0x27734d,metalness:.28,roughness:.55});
+ const propWhite=new THREE.MeshStandardMaterial({color:0xdce2e8,metalness:.25,roughness:.55});
+ const propGlass=new THREE.MeshStandardMaterial({color:0x123b4c,metalness:.45,roughness:.22,transparent:true,opacity:.78});
+ const propWood=new THREE.MeshStandardMaterial({color:0x62452e,roughness:.86});
+ function propCylinder(radiusTop,radiusBottom,height,x,y,z,material,segments=16){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,height,segments),material);
+  m.position.set(x,y,z);dynoRoom.add(m);return m;
+ }
+ function propSphere(radius,x,y,z,material){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(radius,12,8),material);m.position.set(x,y,z);dynoRoom.add(m);return m;
+ }
+ function toolChest(x,z,material=propRed){
+  bayBox(1.05,.72,.66,x,.42,z,material);
+  for(let n=0;n<4;n++){bayBox(.88,.105,.025,x,.18+n*.145,z+.345,drawerMat);bayBox(.18,.025,.035,x,.18+n*.145,z+.37,propSilver);}
+  for(const sx of [-.38,.38])for(const sz of [-.22,.22])propCylinder(.07,.07,.07,x+sx,.07,z+sz,propBlack,12);
+  bayBox(1.12,.07,.72,x,.82,z,propSilver);
+  bayBox(.20,.08,.08,x,.90,z,propBlack);
+ }
+ function partsShelf(x,z,side=1){
+  bayBox(1.55,1.85,.48,x,.93,z,cabinetMat);
+  for(let level=0;level<4;level++){
+   bayBox(1.5,.055,.56,x,.28+level*.47,z+.02,propSilver);
+   for(let bin=0;bin<4;bin++){
+    const mats=[propBlue,propRed,propYellow,propGreen];
+    bayBox(.29,.28,.34,x-.56+bin*.37,.43+level*.47,z+.08,mats[(bin+level)%mats.length]);
+    bayBox(.19,.025,.02,x-.56+bin*.37,.46+level*.47,z+.255,propWhite);
+   }
+  }
+ }
+ function wheelStack(x,z,count=3){
+  for(let n=0;n<count;n++){
+   const tire=new THREE.Mesh(new THREE.TorusGeometry(.39,.145,10,24),propRubber);
+   tire.rotation.x=Math.PI/2;tire.position.set(x,.38+n*.31,z);dynoRoom.add(tire);
+   const hub=propCylinder(.19,.19,.10,x,.38+n*.31,z,propSilver,20);hub.rotation.x=Math.PI/2;
+  }
+ }
+ // Two rolling tool cabinets and parts organisers.
+ toolChest(-9.7,4.8,propRed);toolChest(9.7,4.8,propBlue);
+ partsShelf(-10.25,-4.6);partsShelf(10.25,-4.6);
+ // Tyre stacks, spare rims and a compact wheel-balancing station.
+ wheelStack(-9.7,1.5,3);wheelStack(9.7,1.5,3);wheelStack(-7.9,8.1,2);
+ for(let i=0;i<4;i++){
+  const rim=propCylinder(.34,.34,.12,-6.4+i*.78,1.05, -10.35,propSilver,24);rim.rotation.x=Math.PI/2;
+  const hub=propCylinder(.105,.105,.14,-6.4+i*.78,1.05,-10.35,propBlack,16);hub.rotation.x=Math.PI/2;
+ }
+ const balancer=bayBox(.78,1.25,.72,8.9, .63, -8.9,propBlack);
+ bayBox(.86,.12,.82,8.9,1.29,-8.9,propSilver);
+ propCylinder(.07,.07,.95,8.9,1.78,-8.9,propSilver,16);
+ const balanceWheel=new THREE.Mesh(new THREE.TorusGeometry(.43,.12,10,24),propRubber);balanceWheel.rotation.x=Math.PI/2;balanceWheel.position.set(8.9,2.25,-8.9);dynoRoom.add(balanceWheel);
+ // Floor jacks, axle stands and wheel chocks.
+ for(const x of [-4.7,4.7]){
+  bayBox(.72,.13,1.05,x,.12,6.8,propBlack);
+  bayBox(.18,.42,.18,x,.34,6.8,propRed);
+  bayBox(.95,.09,.22,x,.57,6.8,propSilver);
+  for(const side of [-1,1]){bayBox(.42,.12,.38,x+side*.55,.12,6.8,propYellow);bayBox(.08,.25,.08,x+side*.55,.24,6.8,propBlack);}
+ }
+ for(const [x,z] of [[-8.7,7.2],[8.7,7.2],[-6.3,-5.3],[6.3,-5.3]]){
+  const jack=bayBox(.72,.20,1.18,x,.18,z,propBlue);jack.rotation.y=.18;
+  bayBox(.12,.48,.12,x,.48,z,propSilver);
+  bayBox(.65,.09,.30,x,.74,z,propRed);
+  const handle=propCylinder(.035,.035,1.15,x,.56,z+.58,propSilver,10);handle.rotation.x=.25;
+ }
+ // Air compressor, hose reels and portable work lights.
+ propCylinder(.46,.46,1.25,-10.0, .68,-1.6,propBlue,24);
+ propCylinder(.49,.49,.10,-10.0,.12,-1.6,propBlack,24);
+ propCylinder(.49,.49,.10,-10.0,1.30,-1.6,propBlack,24);
+ for(const x of [-10.35,-9.65])propCylinder(.10,.10,.28,x,.08,-1.6,propBlack,12);
+ bayBox(.42,.30,.25,-9.45,1.35,-1.6,propBlack);
+ for(const x of [-8.9,8.9]){
+  const reel=new THREE.Mesh(new THREE.TorusGeometry(.34,.075,8,20),propYellow);reel.position.set(x,2.05,6.1);dynoRoom.add(reel);
+  propCylinder(.08,.08,.28,x,2.05,6.1,propSilver,12);
+  const hose=propCylinder(.035,.035,1.2,x,1.35,6.1,propBlack,10);
+  hose.rotation.z=.12;
+  bayBox(.30,.42,.25,x,1.10,6.1,propYellow);
+ }
+ for(const [x,z] of [[-10.4,2.9],[10.4,2.9],[-7.2,7.9],[7.2,7.9]]){
+  bayBox(.18,1.25,.18,x,.65,z,propBlack);
+  bayBox(.50,.16,.42,x,.28,z,propBlack);
+  const head=bayBox(.48,.30,.12,x,1.32,z,propWhite);head.rotation.x=-.16;
+  bayBox(.38,.20,.035,x,1.32,z+.08,propGlass);
+ }
+ // Battery chargers, diagnostic cases, laptops and small service boxes.
+ for(const [x,z,matColor] of [[-8.4,-8.7,propRed],[8.4,-8.7,propBlue],[-10.2,0.7,propGreen],[10.2,0.7,propYellow]]){
+  bayBox(.58,.78,.48,x,.42,z,matColor);
+  bayBox(.48,.08,.40,x,.85,z,propBlack);
+  bayBox(.38,.24,.025,x,.68,z+.25,screenMat);
+  for(let k=0;k<3;k++)propSphere(.035,x-.13+k*.13,.91,z,propYellow);
+  const lead=propCylinder(.025,.025,.65,x+.38,.48,z+.12,propBlack,8);lead.rotation.z=.8;
+ }
+ for(let i=0;i<5;i++){
+  const caseX=-4.8+i*2.4,caseZ=-8.8;
+  bayBox(.85,.38,.62,caseX,.20,caseZ,i%2?propBlack:propBlue);
+  bayBox(.72,.035,.50,caseX,.41,caseZ,propSilver);
+  bayBox(.22,.06,.08,caseX,.47,caseZ,propBlack);
+ }
+ // Oil cans, fluid jugs, buckets and fire extinguishers as workshop dressing.
+ for(let i=0;i<6;i++){
+  const x=-9.5+(i%3)*.62,z=-6.8+Math.floor(i/3)*.72;
+  propCylinder(.19,.19,.48,x,.24,z,[propRed,propBlue,propGreen][i%3],16);
+  propCylinder(.20,.20,.045,x,.49,z,propBlack,16);
+  bayBox(.10,.12,.08,x,.54,z,propSilver);
+ }
+ for(const [x,z] of [[-10.25,6.7],[10.25,6.7],[-8.6,-2.8],[8.6,-2.8]]){
+  propCylinder(.16,.19,.52,x,.28,z,propYellow,16);
+  propCylinder(.18,.18,.04,x,.56,z,propBlack,16);
+  bayBox(.08,.14,.07,x,.64,z,propSilver);
+ }
+ for(const [x,z] of [[-10.5,-7.3],[10.5,-7.3],[-6.7,7.8],[6.7,7.8]]){
+  propCylinder(.13,.17,.68,x,.35,z,propRed,16);
+  propCylinder(.19,.19,.08,x,.72,z,propBlack,16);
+  bayBox(.25,.10,.10,x,.79,z,propSilver);
+ }
+ // Work stools, folding ladders, creepers and stacked crates.
+ for(const [x,z] of [[-7.4,5.1],[7.4,5.1],[-5.8,-7.2],[5.8,-7.2]]){
+  propCylinder(.28,.28,.10,x,.52,z,propBlack,20);
+  propCylinder(.055,.055,.48,x,.25,z,propSilver,12);
+  for(let a=0;a<4;a++){const angle=a*Math.PI/2;propCylinder(.025,.025,.36,x+Math.cos(angle)*.18,.10,z+Math.sin(angle)*.18,propBlack,8);}
+ }
+ for(let i=0;i<8;i++){
+  const x=(i%4)*.58-1.0,z=8.3+Math.floor(i/4)*.62;
+  const crate=bayBox(.48,.46,.48,x,.23,z,i%2?propWood:propBlack);
+  crate.rotation.y=(i%3)*.12;
+  bayBox(.38,.035,.035,x,.30,z+.25,propSilver);
+ }
+ // A few hand tools and loose parts on the existing side workbenches.
+ for(const x of [-9.0,9.0]){
+  for(let i=0;i<7;i++){
+   const z=-2.45+i*.72;
+   const wrench=bayBox(.045,.035,.58,x+(i%2?.20:-.20),1.12,z,i%2?propSilver:propYellow);
+   wrench.rotation.y=(i-3)*.10;
+   propCylinder(.07,.07,.10,x,1.16,z,propBlack,12);
+  }
+  for(let i=0;i<3;i++){
+   bayBox(.34,.22,.28,x+(i-1)*.34,1.20,-2.1,propRed);
+  }
+ }
+ console.info('AMIR DRIVE garage props added: tool chests, shelves, tyres, jacks, compressor, chargers, extinguishers, stools and service gear');
  console.info('AMIR DRIVE: open dyno bay, rollers and four restraint straps activated');
 },undefined,error=>{console.error('Supplied garage model failed to load; keeping the original garage fallback.',error);setLoadingStatus('بارگذاری گاراژ جدید ناموفق بود؛ گاراژ قبلی حفظ شد.');});
 // Load the uploaded downtown environment as the active driving map.
